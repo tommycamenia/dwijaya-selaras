@@ -15,7 +15,7 @@ Tautan katalog mengarah ke situs resmi Dwijaya Selaras. Tombol kontak menggunaka
 
 ## Prototipe penjualan suku cadang
 
-Buka `demo/index.html` di browser. Pilih **Permintaan baru**, isi formulir dengan data contoh, lalu buka dashboard dan pilih nomor RFQ yang baru dibuat. Tetapkan PIC, simpan draf penawaran atau tandai sebagai terkirim, lalu jadwalkan tindak lanjut dan catat keputusan pelanggan.
+Dari bagian **Material Handling** di website utama, pilih **Coba Formulir Suku Cadang**. Isi formulir dengan data contoh, lalu buka dashboard dan pilih nomor RFQ yang baru dibuat. Tetapkan PIC, simpan draf penawaran atau tandai sebagai terkirim, lalu jadwalkan tindak lanjut dan catat keputusan pelanggan. Dashboard juga bisa dibuka langsung dari `demo/index.html`.
 
 Prototipe berisi data fiktif dan menyimpan perubahan di penyimpanan lokal browser yang digunakan untuk demo. Penandaan penawaran terkirim hanya mengubah status pada prototipe.
 

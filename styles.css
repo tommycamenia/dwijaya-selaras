@@ -72,6 +72,8 @@ h2 { font-size: clamp(2.75rem, 6vw, 4.5rem); letter-spacing: -.025em; }
 .products li:last-child { border-bottom: 1px solid var(--line); }
 .products li > span, .product-name { color: var(--muted); font-size: .9rem; }
 .product-name { font-weight: 500; }
+.parts-request { margin-bottom: 1rem; }
+.parts-request p { margin-top: .45rem; font-size: .875rem; }
 .card-actions { display: flex; flex-wrap: wrap; gap: .45rem 1.25rem; margin-top: auto; }
 .text-link { display: inline-block; color: #7d4700; font-weight: 700; font-size: .95rem; text-underline-offset: .25em; text-decoration-color: #c78e42; }
 .text-link:hover { color: var(--ink); text-decoration-color: currentColor; }

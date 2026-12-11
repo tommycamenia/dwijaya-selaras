@@ -134,6 +134,7 @@ td small { margin-top: .1rem; color: var(--muted); font-size: .72rem; }
 .agenda-link span { margin-left: .25rem; }
 
 .form-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem); align-items: start; gap: 1rem; }
+.form-navigation { display: flex; flex-wrap: wrap; gap: .5rem; }
 .request-form { padding: 1.25rem clamp(1rem, 3vw, 1.75rem); }
 fieldset { min-width: 0; padding: 0; margin: 0 0 1.35rem; border: 0; }
 fieldset + fieldset { border-top: 1px solid var(--line); padding-top: .7rem; }
