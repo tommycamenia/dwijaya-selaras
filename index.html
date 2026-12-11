@@ -6,25 +6,48 @@
   <meta name="theme-color" content="#101923">
   <meta name="description" content="PT Dwijaya Selaras menyediakan hoist, sistem crane, suku cadang, serta sistem pengolahan air bersih dan air limbah untuk industri di Indonesia.">
   <title>Dwijaya Selaras | Material Handling &amp; Water Technology</title>
+  <link rel="icon" href="assets/official/logo-dwijaya-selaras.jpg" type="image/jpeg">
   <link rel="stylesheet" href="styles.css">
+  <script src="contact-config.js" defer></script>
   <script src="site.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Lewati ke konten</a>
   <header class="site-header">
     <div class="shell header-inner">
-      <a class="brand" href="#beranda" aria-label="Dwijaya Selaras · Beranda">
-        <span class="brand-mark" aria-hidden="true"></span>
+      <a class="brand" href="index.html" aria-label="Dwijaya Selaras · Beranda">
+        <img class="brand-logo" src="assets/official/logo-dwijaya-selaras.jpg" alt="" width="44" height="44">
         <span>DWIJAYA<span class="brand-second">SELARAS</span></span>
       </a>
       <button class="menu-toggle" type="button" aria-controls="main-nav" aria-expanded="false" hidden>
         <span class="menu-icon" aria-hidden="true"></span><span>Menu</span>
       </button>
       <nav class="nav" id="main-nav" aria-label="Navigasi utama">
-        <a href="#material-handling">Material Handling</a>
-        <a href="#water-technology">Water Technology</a>
-        <a href="#tentang">Tentang Kami</a>
-        <a class="button nav-contact" href="#kontak">Hubungi Kami</a>
+        <details class="nav-group">
+          <summary>Material Handling</summary>
+          <div class="nav-panel">
+            <a href="material-handling.html">Ikhtisar Material Handling</a>
+            <a href="hyundai-hoist.html">Hyundai Hoist</a>
+            <a href="sistem-crane.html">Sistem Crane</a>
+            <a href="suku-cadang.html">Suku Cadang</a>
+            <a href="katalog-hoist.html">Katalog &amp; Brosur</a>
+            <a href="galeri-material-handling.html">Galeri Proyek</a>
+          </div>
+        </details>
+        <details class="nav-group">
+          <summary>Water Technology</summary>
+          <div class="nav-panel">
+            <a href="water-technology.html">Ikhtisar Water Technology</a>
+            <a href="stp.html">Sewage Treatment Plant (STP)</a>
+            <a href="wtp.html">Water Treatment Plant (WTP)</a>
+            <a href="wwtp.html">Wastewater Treatment Plant (WWTP)</a>
+            <a href="katalog-peralatan-air.html">Katalog Peralatan</a>
+            <a href="klien.html">Klien Water Technology</a>
+            <a href="galeri-water-technology.html">Galeri Proyek</a>
+          </div>
+        </details>
+        <a href="tentang-kami.html">Tentang Kami</a>
+        <a class="button nav-contact" href="kontak.html">Hubungi Kami</a>
       </nav>
     </div>
   </header>
@@ -38,7 +61,7 @@
         <p class="hero-copy">Peralatan angkat dan sistem pengolahan air untuk kebutuhan industri. Dari pengadaan dan instalasi hingga layanan purnajual.</p>
         <div class="hero-actions">
           <a class="button button-primary" href="#solusi">Jelajahi Solusi</a>
-          <a class="button button-outline" href="#kontak">Konsultasikan Proyek</a>
+          <a class="button button-outline" href="kontak.html">Konsultasikan Proyek</a>
         </div>
       </div>
     </section>
@@ -62,13 +85,9 @@
               <li><strong>Sistem Crane</strong><span>Overhead, gantry, jib, dan monorail crane</span></li>
               <li><strong>Suku Cadang &amp; Servis</strong><span>Suku cadang asli Hyundai Hoist dan layanan purnajual</span></li>
             </ul>
-            <div class="parts-request">
-              <a class="button button-primary" href="demo/index.html#formulir" aria-describedby="parts-demo-note">Coba Formulir Suku Cadang</a>
-              <p id="parts-demo-note">Gunakan data contoh. Permintaan hanya tersimpan di browser.</p>
-            </div>
             <div class="card-actions">
-              <a class="text-link" href="https://www.dwijayaselaras.com/material-handling-catalog">Katalog Material Handling</a>
-              <a class="text-link" href="https://www.dwijayaselaras.com/hyundai-hoist-spare-parts">Katalog Suku Cadang</a>
+              <a class="button button-primary" href="material-handling.html">Jelajahi Material Handling</a>
+              <a class="text-link" href="suku-cadang.html">Suku Cadang Hyundai Hoist</a>
             </div>
           </div>
         </article>
@@ -83,8 +102,8 @@
               <li><strong>WWTP <span class="product-name">· Wastewater Treatment Plant</span></strong><span>Pengolahan air limbah industri</span></li>
             </ul>
             <div class="card-actions">
-              <a class="text-link" href="https://www.dwijayaselaras.com/water-equipment">Katalog Peralatan Air</a>
-              <a class="text-link" href="https://www.dwijayaselaras.com/water-technology-gallery">Galeri Proyek</a>
+              <a class="button button-primary" href="water-technology.html">Jelajahi Water Technology</a>
+              <a class="text-link" href="katalog-peralatan-air.html">Katalog Peralatan</a>
             </div>
           </div>
         </article>
@@ -99,7 +118,7 @@
           <h2 id="about-title">PT Dwijaya Selaras</h2>
           <p>Kami bergerak di bidang perdagangan dan jasa kontraktor untuk peralatan angkat industri serta teknologi pengolahan air. Tim kami mendukung pengadaan, instalasi, dan layanan purnajual sesuai kebutuhan proyek.</p>
           <p>Sejak 2008, kami menjadi distributor resmi Hyundai Hoist di Indonesia dan menyediakan unit serta suku cadangnya.</p>
-          <a class="text-link" href="https://www.dwijayaselaras.com/material-handling-gallery">Lihat proyek Material Handling</a>
+          <a class="text-link" href="tentang-kami.html">Selengkapnya tentang kami</a>
         </div>
       </div>
     </section>
@@ -124,9 +143,14 @@
 
   <footer class="site-footer">
     <div class="shell footer-inner">
+      <a class="brand" href="index.html" aria-label="Dwijaya Selaras · Beranda">
+        <img class="brand-logo" src="assets/official/logo-dwijaya-selaras.jpg" alt="" width="44" height="44" loading="lazy">
+        <span>DWIJAYA<span class="brand-second">SELARAS</span></span>
+      </a>
       <p>&copy; PT Dwijaya Selaras</p>
-      <a href="#beranda">Kembali ke atas</a>
+      <a href="kontak.html">Kontak</a>
     </div>
   </footer>
+  <a class="button whatsapp whatsapp-float" data-whatsapp hidden target="_blank" rel="noopener noreferrer">Chat WhatsApp</a>
 </body>
 </html>
