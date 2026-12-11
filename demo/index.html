@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#142131">
+  <title>Sales Workspace · Dwijaya Selaras</title>
+  <link rel="stylesheet" href="demo.css">
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#content">Lewati ke konten</a>
+  <aside class="sidebar" id="sidebar">
+    <a href="#dashboard" class="brand"><span class="brand-mark" aria-hidden="true">D</span><span><strong>Dwijaya Selaras</strong><small>Sales Workspace</small></span></a>
+    <nav aria-label="Menu demo" class="sidebar-nav">
+      <p class="nav-label">RUANG KERJA</p>
+      <a href="#dashboard" data-view="dashboard"><span class="side-icon" aria-hidden="true">▦</span>Dashboard</a>
+      <a href="#permintaan" data-view="permintaan"><span class="side-icon" aria-hidden="true">▤</span>Permintaan<span class="nav-count" id="new-count"></span></a>
+      <a href="#penawaran" data-view="penawaran"><span class="side-icon" aria-hidden="true">≣</span>Penawaran</a>
+      <a href="#tindak-lanjut" data-view="tindak-lanjut"><span class="side-icon" aria-hidden="true">◷</span>Tindak lanjut</a>
+      <p class="nav-label customer-label">PORTAL PELANGGAN</p>
+      <a href="#formulir" data-view="formulir"><span class="side-icon" aria-hidden="true">＋</span>Formulir permintaan</a>
+    </nav>
+    <div class="sidebar-bottom"><span class="avatar avatar-dark" aria-hidden="true">DS</span><div><strong>Tim Sales</strong><small>Material Handling</small></div></div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="topbar-context">
+        <button class="menu-button" id="menu-button" aria-label="Menu navigasi" aria-controls="sidebar" aria-expanded="false" type="button">☰</button>
+        <span class="topbar-division">Material Handling</span><span class="topbar-slash" aria-hidden="true">/</span><strong id="breadcrumb">Dashboard</strong>
+      </div>
+      <span class="demo-label"><span aria-hidden="true"></span>Mode demo</span>
+    </header>
+    <main id="content" tabindex="-1"></main>
+  </div>
+
+  <dialog id="detail" class="detail" aria-labelledby="detail-title"></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <template id="request-template">
+    <div class="page-head">
+      <div><p class="eyebrow">PORTAL PELANGGAN</p><h1>Permintaan suku cadang</h1><p>Lengkapi detail unit Hyundai Hoist agar tim sales dapat menyiapkan penawaran.</p></div>
+      <a class="button button-secondary" href="#dashboard">Kembali ke dashboard</a>
+    </div>
+    <div class="form-layout">
+      <form id="request-form" class="panel request-form">
+        <fieldset>
+          <legend>Kontak pelanggan</legend>
+          <div class="fields">
+            <label>Nama lengkap <span>*</span><input name="customer" autocomplete="name" maxlength="80" required placeholder="Contoh: Budi Santoso"></label>
+            <label>Perusahaan <span>*</span><input name="company" autocomplete="organization" maxlength="100" required placeholder="Nama perusahaan"></label>
+            <label>Email <span>*</span><input name="email" type="email" autocomplete="email" maxlength="120" required placeholder="nama@perusahaan.co.id"></label>
+            <label>Telepon<input name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="08xx xxxx xxxx"></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Detail unit dan suku cadang</legend>
+          <div class="fields">
+            <label>Tipe hoist <span>*</span><select name="type" required><option value="">Pilih tipe</option><option>Wire Rope Hoist</option><option>Electric Chain Hoist</option><option>Belum diketahui</option></select></label>
+            <label>Kapasitas <span>*</span><select name="capacity" required><option value="">Pilih kapasitas</option><option>1 ton</option><option>2 ton</option><option>3 ton</option><option>5 ton</option><option>7,5 ton</option><option>10 ton</option><option>20–30 ton</option><option>40–80 ton</option><option>Lainnya / belum diketahui</option></select></label>
+            <label>Model / nomor seri<input name="serial" maxlength="80" placeholder="Sesuai nameplate unit"></label>
+            <label>Jumlah <span>*</span><input name="quantity" type="number" value="1" min="1" max="9999" step="1" required></label>
+            <label class="wide">Nama suku cadang <span>*</span><input name="part" maxlength="120" required placeholder="Contoh: Limit switch atau nomor part"></label>
+            <label class="wide">Catatan tambahan<textarea name="description" rows="3" maxlength="1000" placeholder="Lokasi unit, kebutuhan, atau kondisi komponen"></textarea></label>
+          </div>
+        </fieldset>
+        <div class="form-submit"><p>Gunakan data contoh untuk demo.</p><button type="submit" class="button button-primary">Kirim permintaan</button></div>
+      </form>
+      <aside class="request-guide panel">
+        <img src="../assets/material-handling.jpg" alt="Ilustrasi hoist elektrik pada balok crane" width="960" height="640">
+        <div><h2>Siapkan informasi unit</h2><ul><li>Lihat tipe, kapasitas, dan nomor seri pada pelat identitas unit.</li><li>Masukkan nama komponen atau nomor part jika tersedia.</li><li>Tim sales akan memeriksa kecocokan komponen sebelum mencatat penawaran.</li></ul><a href="https://www.dwijayaselaras.com/hyundai-hoist-spare-parts">Lihat katalog suku cadang</a></div>
+      </aside>
+    </div>
+  </template>
+</body>
+</html>
