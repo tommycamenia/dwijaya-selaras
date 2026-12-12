@@ -3,23 +3,43 @@ const detail = document.querySelector('#detail');
 const toast = document.querySelector('#toast');
 const menu = document.querySelector('#menu-button');
 const storageKey = 'dwijaya-sales-demo-v1';
+const draftKey = 'dwijaya-sales-demo-request-draft';
 const stages = {
-  new: ['Baru', 'blue'],
-  progress: ['Diproses', 'purple'],
-  draft: ['Draf penawaran', 'purple'],
-  sent: ['Penawaran dikirim', 'amber'],
-  won: ['Diterima', 'green'],
-  lost: ['Tidak lanjut', 'gray'],
+  new: [copy('Baru'), 'blue'],
+  progress: [copy('Diproses'), 'purple'],
+  draft: [copy('Draf penawaran'), 'purple'],
+  sent: [copy('Penawaran dikirim'), 'amber'],
+  won: [copy('Diterima'), 'green'],
+  lost: [copy('Tidak lanjut'), 'gray'],
 };
 const views = {
-  dashboard: 'Dashboard', permintaan: 'Permintaan', penawaran: 'Penawaran',
-  'tindak-lanjut': 'Tindak lanjut', formulir: 'Formulir permintaan',
+  dashboard: 'Dashboard', permintaan: copy('Permintaan'), penawaran: copy('Penawaran'),
+  'tindak-lanjut': copy('Tindak lanjut'), formulir: copy('Formulir permintaan'),
 };
 const people = ['Rina Pratama', 'Andi Wijaya', 'Maya Putri'];
-const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
-const shortDate = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' });
-const longDate = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-const dateTime = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const rupiah = new Intl.NumberFormat(demoLocale, { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+const shortDate = new Intl.DateTimeFormat(demoLocale, { day: 'numeric', month: 'short' });
+const longDate = new Intl.DateTimeFormat(demoLocale, { day: 'numeric', month: 'long', year: 'numeric' });
+const dateTime = new Intl.DateTimeFormat(demoLocale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const monthDate = new Intl.DateTimeFormat(demoLocale, { month: 'short' });
+const eventText = {
+  request: 'Permintaan masuk dari formulir pelanggan.',
+  assigned: 'PIC penjualan ditetapkan ke {owner}.',
+  sent: '{number} ditandai terkirim.',
+  draft: '{number} disimpan sebagai draf.',
+  scheduled: 'Tindak lanjut dijadwalkan pada {date} · {note}',
+  completed: 'Tindak lanjut selesai · {result}',
+  decision: 'Keputusan pelanggan: {decision}.',
+};
+
+const legacyEvents = [
+  [/^PIC penjualan ditetapkan ke (.+)\.$/, 'assigned', ['owner']],
+  [/^Penawaran (.+) ditandai terkirim\.$/, 'sent', ['number']],
+  [/^(.+) ditandai terkirim\.$/, 'sent', ['number']],
+  [/^(.+) disimpan sebagai draf\.$/, 'draft', ['number']],
+  [/^Tindak lanjut dijadwalkan pada (.*?) · ([\s\S]*)$/, 'scheduled', ['date', 'note']],
+  [/^Tindak lanjut selesai · ([\s\S]*)$/, 'completed', ['result']],
+];
 
 function localDay(offset = 0) {
   const date = new Date();
@@ -54,15 +74,15 @@ function seedData() {
     const quote = example.amount ? {
       number: `QTN-${example.code}-001`, amount: example.amount, note: '', sentAt: `${localDay(example.date + 1)}T10:30:00`,
     } : null;
-    const timeline = [{ text: 'Permintaan masuk dari formulir pelanggan.', at: createdAt }];
-    if (quote) timeline.unshift({ text: `Penawaran ${quote.number} ditandai terkirim.`, at: quote.sentAt });
+    const timeline = [{ event: 'request', at: createdAt }];
+    if (quote) timeline.unshift({ event: 'sent', details: { number: quote.number }, at: quote.sentAt });
     return {
       id: 108 - index, customer: example.customer, company: example.company,
       email: `pengadaan${index + 1}@example.com`, phone: '', serial: '',
       type: [4, 5, 7].includes(index) ? 'Electric Chain Hoist' : 'Wire Rope Hoist',
       capacity: example.capacity, part: example.part, quantity: 1, description: '',
       owner: example.owner ?? '', createdAt, quote, outcome: example.outcome ?? '',
-      followUp: example.activity ? { day: localDay(example.follow), note: example.activity, done: false } : null,
+      followUp: example.activity ? { day: localDay(example.follow), note: example.activity, sample: true, done: false } : null,
       timeline,
     };
   });
@@ -92,7 +112,7 @@ function save(message) {
   } catch {
     storageAvailable = false;
   }
-  toast.textContent = storageAvailable ? message : `${message} Perubahan hanya tersimpan selama halaman ini terbuka.`;
+  toast.textContent = storageAvailable ? message : `${message} ${copy('Perubahan hanya tersimpan selama halaman ini terbuka.')}`;
   toast.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast.hidden = true; }, 4200);
@@ -122,13 +142,55 @@ function agenda() {
 }
 
 function followLabel(record) {
-  if (record.followUp.done) return 'Selesai';
-  if (record.outcome) return 'Ditutup';
-  return state(record) === 'sent' ? 'Terjadwal' : 'Menunggu penawaran';
+  if (record.followUp.done) return copy('Selesai');
+  if (record.outcome) return copy('Ditutup');
+  return state(record) === 'sent' ? copy('Terjadwal') : copy('Menunggu penawaran');
 }
 
-function log(record, text) {
-  record.timeline.unshift({ text, at: new Date().toISOString() });
+function followNote(record) {
+  const { note, sample } = record.followUp;
+  // Earlier releases stored the original text for these preloaded examples.
+  const originalSamples = {
+    107: 'Konfirmasi jadwal pengadaan',
+    105: 'Tanyakan persetujuan penawaran',
+    102: 'Cek jadwal keputusan pembelian',
+  };
+  return sample || (sample === undefined && originalSamples[record.id] === note) ? copy(note) : note;
+}
+
+function timelineText(entry) {
+  if (!entry.event) {
+    if (demoLanguage !== 'en') return entry.text;
+    if (entry.text === 'Keputusan pelanggan: diterima.') return copy(eventText.decision, { decision: stages.won[0] });
+    if (entry.text === 'Keputusan pelanggan: tidak lanjut.') return copy(eventText.decision, { decision: stages.lost[0] });
+    for (const [pattern, event, keys] of legacyEvents) {
+      const match = entry.text.match(pattern);
+      if (match) {
+        const fields = Object.fromEntries(keys.map((key, i) => [key, match[i + 1]]));
+        if (fields.date) fields.date = localizeLegacyDate(fields.date);
+        return copy(eventText[event], fields);
+      }
+    }
+    return copy(entry.text);
+  }
+
+  const fields = { ...entry.details };
+  if (fields.day) fields.date = dateLabel(fields.day, longDate);
+  if (fields.outcome) fields.decision = stages[fields.outcome][0].toLowerCase();
+  return copy(eventText[entry.event], fields);
+}
+
+function localizeLegacyDate(date) {
+  const [day, month, year] = date.split(' ');
+  const calendar = new Intl.DateTimeFormat('id-ID', { month: 'long', timeZone: 'UTC' });
+  const monthIndex = Array.from({ length: 12 }, (_, index) => calendar.format(new Date(Date.UTC(2020, index, 1)))).indexOf(month);
+  return monthIndex === -1 ? date : longDate.format(new Date(Number(year), monthIndex, Number(day), 12));
+}
+
+function log(record, event, details) {
+  const entry = { event, details, at: new Date().toISOString() };
+  record.timeline.unshift(entry);
+  return timelineText(entry);
 }
 
 function matchesView(record) {
@@ -146,28 +208,28 @@ function renderRows() {
   const resultCount = content.querySelector('#result-count');
   const visible = view === 'dashboard' ? found.slice(0, 6) : found;
   rows.innerHTML = visible.length ? visible.map((record) => {
-    let context = `<strong>${escapeHtml(record.part)}</strong><small>${escapeHtml(record.type)} · ${escapeHtml(record.capacity)}</small>`;
+    let context = `<strong>${escapeHtml(record.part)}</strong><small>${escapeHtml(copy(record.type))} · ${escapeHtml(copy(record.capacity))}</small>`;
     if (view === 'penawaran') context = `<strong>${escapeHtml(record.quote.number)}</strong><small>${rupiah.format(record.quote.amount)}</small>`;
-    if (view === 'tindak-lanjut') context = `<strong>${escapeHtml(record.followUp.note)}</strong><small>${dateLabel(record.followUp.day)} · ${followLabel(record)}</small>`;
+    if (view === 'tindak-lanjut') context = `<strong>${escapeHtml(followNote(record))}</strong><small>${dateLabel(record.followUp.day)} · ${followLabel(record)}</small>`;
     return `<tr>
       <td><button class="table-link" data-open="${record.id}">${reference(record)}</button><small>${dateLabel(record.createdAt)}</small></td>
       <td><strong>${escapeHtml(record.company)}</strong><small>${escapeHtml(record.customer)}</small></td>
       <td>${context}</td><td>${badge(record)}</td>
       <td class="owner-cell">${record.owner ? `<span class="avatar avatar-small" aria-hidden="true">${escapeHtml(initials(record.owner))}</span> ${escapeHtml(record.owner.split(' ')[0])}` : '—'}</td>
-      <td><button class="row-button" data-open="${record.id}" aria-label="Buka ${reference(record)}">›</button></td>
+      <td><button class="row-button" data-open="${record.id}" aria-label="${copy('Buka {reference}', { reference: reference(record) })}">›</button></td>
     </tr>`;
-  }).join('') : '<tr><td colspan="6" class="empty">Tidak ada data yang cocok.</td></tr>';
-  resultCount.textContent = `${visible.length} dari ${found.length} ${view === 'penawaran' ? 'penawaran' : view === 'tindak-lanjut' ? 'tindak lanjut' : 'permintaan'}`;
+  }).join('') : `<tr><td colspan="6" class="empty">${copy('Tidak ada data yang cocok.')}</td></tr>`;
+  resultCount.textContent = copy({ penawaran: '{shown} dari {total} penawaran', 'tindak-lanjut': '{shown} dari {total} tindak lanjut' }[view] ?? '{shown} dari {total} permintaan', { shown: visible.length, total: found.length });
 }
 
 function renderStats() {
   const outstanding = records.filter((record) => state(record) === 'sent');
   const due = agenda().filter((record) => record.followUp.day <= localDay()).length;
   const cards = [
-    ['▤', 'blue', 'Permintaan masuk', records.length, 'Semua permintaan suku cadang'],
-    ['◷', 'amber', 'Permintaan baru', records.filter((record) => state(record) === 'new').length, 'Menunggu penugasan PIC'],
-    ['≣', 'purple', 'Penawaran aktif', outstanding.length, rupiah.format(outstanding.reduce((total, record) => total + record.quote.amount, 0)) + ' nilai penawaran'],
-    ['✓', 'green', 'Tindak lanjut aktif', agenda().length, `${due} jatuh tempo hari ini atau lebih awal`],
+    ['▤', 'blue', copy('Permintaan masuk'), records.length, copy('Semua permintaan suku cadang')],
+    ['◷', 'amber', copy('Permintaan baru'), records.filter((record) => state(record) === 'new').length, copy('Menunggu penugasan PIC')],
+    ['≣', 'purple', copy('Penawaran aktif'), outstanding.length, copy('{amount} nilai penawaran', { amount: rupiah.format(outstanding.reduce((total, record) => total + record.quote.amount, 0)) })],
+    ['✓', 'green', copy('Tindak lanjut aktif'), agenda().length, copy('{due} jatuh tempo hari ini atau lebih awal', { due })],
   ];
   return `<div class="stats">${cards.map(([icon, color, label, total, caption]) => `<article class="stat panel">
     <div class="stat-head"><span>${label}</span><span class="stat-icon ${color}" aria-hidden="true">${icon}</span></div>
@@ -176,33 +238,34 @@ function renderStats() {
 }
 
 function renderAgenda() {
-  return `<aside class="panel agenda"><div class="panel-heading"><h2>Agenda tindak lanjut</h2><p>Jadwal penawaran pelanggan</p></div>
+  return `<aside class="panel agenda"><div class="panel-heading"><h2>${copy('Agenda tindak lanjut')}</h2><p>${copy('Jadwal penawaran pelanggan')}</p></div>
     <div class="agenda-list">${agenda().slice(0, 4).map((record) => `<button class="agenda-item" data-open="${record.id}">
-      <span class="agenda-date"><strong>${record.followUp.day.slice(8)}</strong><small>${dateLabel(record.followUp.day, new Intl.DateTimeFormat('id-ID', { month: 'short' }))}</small></span>
-      <span class="agenda-text"><strong>${escapeHtml(record.company)}</strong><small>${escapeHtml(record.followUp.note)}</small></span><span class="agenda-caret" aria-hidden="true">›</span>
-    </button>`).join('') || '<p class="empty">Belum ada jadwal aktif.</p>'}</div>
-    <a class="agenda-link" href="#tindak-lanjut">Lihat semua tindak lanjut <span aria-hidden="true">›</span></a>
+      <span class="agenda-date"><strong>${record.followUp.day.slice(8)}</strong><small>${dateLabel(record.followUp.day, monthDate)}</small></span>
+      <span class="agenda-text"><strong>${escapeHtml(record.company)}</strong><small>${escapeHtml(followNote(record))}</small></span><span class="agenda-caret" aria-hidden="true">›</span>
+    </button>`).join('') || `<p class="empty">${copy('Belum ada jadwal aktif.')}</p>`}</div>
+    <a class="agenda-link" href="#tindak-lanjut">${copy('Lihat semua tindak lanjut')} <span aria-hidden="true">›</span></a>
   </aside>`;
 }
 
 function renderWorkspace() {
   const isDashboard = view === 'dashboard';
   const description = {
-    dashboard: 'Pantau permintaan suku cadang Hyundai Hoist, penawaran, dan jadwal tindak lanjut.',
-    permintaan: 'Kelola kebutuhan pelanggan dan tetapkan PIC untuk setiap permintaan.',
-    penawaran: 'Lihat draf, nilai, dan keputusan pelanggan atas penawaran.',
-    'tindak-lanjut': 'Pantau jadwal, catat hasil kontak, dan selesaikan tindak lanjut.',
+    dashboard: copy('Pantau permintaan suku cadang Hyundai Hoist, penawaran, dan jadwal tindak lanjut.'),
+    permintaan: copy('Kelola kebutuhan pelanggan dan tetapkan PIC untuk setiap permintaan.'),
+    penawaran: copy('Lihat draf, nilai, dan keputusan pelanggan atas penawaran.'),
+    'tindak-lanjut': copy('Pantau jadwal, catat hasil kontak, dan selesaikan tindak lanjut.'),
   };
-  const column = { penawaran: 'Penawaran', 'tindak-lanjut': 'Jadwal' }[view] ?? 'Suku cadang';
+  const column = { penawaran: copy('Penawaran'), 'tindak-lanjut': copy('Jadwal') }[view] ?? copy('Suku cadang');
+  const titles = { permintaan: 'Daftar permintaan', penawaran: 'Daftar penawaran', 'tindak-lanjut': 'Daftar tindak lanjut' };
   content.innerHTML = `<div class="page-head"><div><p class="eyebrow">HYUNDAI HOIST · MATERIAL HANDLING</p><h1>${views[view]}</h1><p>${description[view]}</p></div>
-    <a class="button button-primary" href="#formulir"><span aria-hidden="true">＋</span> Permintaan baru</a></div>
+    <a class="button button-primary" href="#formulir"><span aria-hidden="true">＋</span> ${copy('Buat permintaan baru')}</a></div>
     ${isDashboard ? renderStats() : ''}
     <div class="${isDashboard ? 'dashboard-grid' : ''}"><section class="panel queue" aria-labelledby="queue-title">
-      <div class="panel-heading queue-heading"><div><h2 id="queue-title">${isDashboard ? 'Permintaan terbaru' : `Daftar ${views[view].toLowerCase()}`}</h2>
-        <p>${isDashboard ? 'Daftar permintaan dan perkembangan penawaran' : 'Pilih nomor permintaan untuk membuka detail'}</p></div>${isDashboard ? '<a class="minor-link" href="#permintaan">Lihat semua</a>' : ''}</div>
-      <div class="filters"><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="Cari permintaan" placeholder="Cari perusahaan, part, atau RFQ"></label>
-        <select id="status-filter" aria-label="Filter status"><option value="">Semua status</option>${Object.entries(stages).map(([key, [label]]) => `<option value="${key}">${label}</option>`).join('')}</select></div>
-      <div class="table-wrap"><table><thead><tr><th>Permintaan</th><th>Pelanggan</th><th>${column}</th><th>Status</th><th>PIC</th><th><span class="visually-hidden">Aksi</span></th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div class="panel-heading queue-heading"><div><h2 id="queue-title">${isDashboard ? copy('Permintaan terbaru') : copy(titles[view])}</h2>
+        <p>${isDashboard ? copy('Daftar permintaan dan perkembangan penawaran') : copy('Pilih nomor permintaan untuk membuka detail')}</p></div>${isDashboard ? `<a class="minor-link" href="#permintaan">${copy('Lihat semua')}</a>` : ''}</div>
+      <div class="filters"><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="${copy('Cari permintaan')}" placeholder="${copy('Cari perusahaan, part, atau RFQ')}"></label>
+        <select id="status-filter" aria-label="${copy('Filter status')}"><option value="">${copy('Semua status')}</option>${Object.entries(stages).map(([key, [label]]) => `<option value="${key}">${label}</option>`).join('')}</select></div>
+      <div class="table-wrap"><table><thead><tr><th>${copy('Permintaan')}</th><th>${copy('Pelanggan')}</th><th>${column}</th><th>Status</th><th>${copy('PIC')}</th><th><span class="visually-hidden">${copy('Aksi')}</span></th></tr></thead><tbody id="rows"></tbody></table></div>
       <div class="table-footer" id="result-count" aria-live="polite"></div>
     </section>${isDashboard ? renderAgenda() : ''}</div>`;
 
@@ -225,6 +288,14 @@ function renderView({ focus = false } = {}) {
 
   if (view === 'formulir') {
     content.replaceChildren(document.querySelector('#request-template').content.cloneNode(true));
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(draftKey));
+      const form = content.querySelector('#request-form');
+      for (const [name, value] of Object.entries(saved ?? {})) {
+        const field = form.elements.namedItem(name);
+        if (field) field.value = value;
+      }
+    } catch { /* Session storage can be disabled. */ }
   } else {
     renderWorkspace();
   }
@@ -238,33 +309,33 @@ function renderDetail(record) {
   const quote = record.quote;
   const follow = record.followUp;
   const disabled = record.outcome ? 'disabled' : '';
-  detail.innerHTML = `<div class="detail-header"><div><p class="eyebrow">${reference(record)} · ${dateLabel(record.createdAt, longDate)}</p><h2 id="detail-title">${escapeHtml(record.company)}</h2>${badge(record)}</div><button class="close-button" type="button" data-close aria-label="Tutup detail">×</button></div>
+  detail.innerHTML = `<div class="detail-header"><div><p class="eyebrow">${reference(record)} · ${dateLabel(record.createdAt, longDate)}</p><h2 id="detail-title">${escapeHtml(record.company)}</h2>${badge(record)}</div><button class="close-button" type="button" data-close aria-label="${copy('Tutup detail')}">×</button></div>
     <div class="detail-body">
-      <section class="detail-section"><h3>Kebutuhan pelanggan</h3><dl class="detail-fields">
-      <div><dt>Kontak</dt><dd>${escapeHtml(record.customer)}</dd></div><div><dt>Email</dt><dd>${escapeHtml(record.email)}</dd></div>
-      ${record.phone ? `<div><dt>Telepon</dt><dd>${escapeHtml(record.phone)}</dd></div>` : ''}
-      <div><dt>Suku cadang</dt><dd>${escapeHtml(record.part)} · ${record.quantity} unit</dd></div><div><dt>Tipe dan kapasitas</dt><dd>${escapeHtml(record.type)} · ${escapeHtml(record.capacity)}</dd></div>
-      <div><dt>Model / nomor seri</dt><dd>${escapeHtml(record.serial || '—')}</dd></div>
-      ${record.description ? `<div class="wide"><dt>Catatan pelanggan</dt><dd>${escapeHtml(record.description)}</dd></div>` : ''}</dl>
-      <form id="owner-form" class="inline-form"><label>PIC sales<select name="owner" required ${disabled}><option value="">Pilih PIC</option>${people.map((person) => `<option ${person === record.owner ? 'selected' : ''}>${person}</option>`).join('')}</select></label><button class="button button-secondary" ${disabled}>Simpan PIC</button></form></section>
-      <section class="detail-section"><h3>Penawaran</h3>
-        ${quote?.sentAt ? `<p class="subtle">Ditandai terkirim pada ${dateLabel(quote.sentAt, longDate)}.</p>` : '<p class="subtle">Catat penawaran setelah spesifikasi suku cadang diperiksa.</p>'}
-        <form class="fields" id="quote-form"><label>Nomor penawaran<input name="number" maxlength="50" required value="${escapeHtml(quote?.number || `QTN-${record.id}`)}" ${disabled}></label>
-        <label>Nilai penawaran (Rp)<input name="amount" type="number" min="1" max="999999999999" step="1" required value="${quote?.amount ?? ''}" ${disabled}></label>
-        <label class="wide">Catatan penawaran<textarea name="note" maxlength="600" rows="2" ${disabled}>${escapeHtml(quote?.note)}</textarea></label>
-        ${record.outcome ? '' : `<div class="field-actions wide"><button class="button button-secondary" name="mode" value="draft">Simpan draf</button><button class="button button-primary" name="mode" value="sent">${quote?.sentAt ? 'Perbarui penawaran terkirim' : 'Tandai terkirim'}</button></div>`}</form>
-        ${quote?.sentAt && !record.outcome ? '<p class="subtle additional">Tombol menandai status di demo. Pengiriman penawaran dilakukan di luar demo.</p>' : ''}
+      <section class="detail-section"><h3>${copy('Kebutuhan pelanggan')}</h3><dl class="detail-fields">
+      <div><dt>${copy('Kontak')}</dt><dd>${escapeHtml(record.customer)}</dd></div><div><dt>Email</dt><dd>${escapeHtml(record.email)}</dd></div>
+      ${record.phone ? `<div><dt>${copy('Telepon')}</dt><dd>${escapeHtml(record.phone)}</dd></div>` : ''}
+      <div><dt>${copy('Suku cadang')}</dt><dd>${escapeHtml(record.part)} · ${record.quantity} ${demoLanguage === 'en' && record.quantity !== 1 ? 'units' : 'unit'}</dd></div><div><dt>${copy('Tipe dan kapasitas')}</dt><dd>${escapeHtml(copy(record.type))} · ${escapeHtml(copy(record.capacity))}</dd></div>
+      <div><dt>${copy('Model / nomor seri')}</dt><dd>${escapeHtml(record.serial || '—')}</dd></div>
+      ${record.description ? `<div class="wide"><dt>${copy('Catatan pelanggan')}</dt><dd>${escapeHtml(record.description)}</dd></div>` : ''}</dl>
+      <form id="owner-form" class="inline-form"><label>${copy('PIC sales')}<select name="owner" required ${disabled}><option value="">${copy('Pilih PIC')}</option>${people.map((person) => `<option ${person === record.owner ? 'selected' : ''}>${person}</option>`).join('')}</select></label><button class="button button-secondary" ${disabled}>${copy('Simpan PIC')}</button></form></section>
+      <section class="detail-section"><h3>${copy('Penawaran')}</h3>
+        ${quote?.sentAt ? `<p class="subtle">${copy('Ditandai terkirim pada {date}.', { date: dateLabel(quote.sentAt, longDate) })}</p>` : `<p class="subtle">${copy('Catat penawaran setelah spesifikasi suku cadang diperiksa.')}</p>`}
+        <form class="fields" id="quote-form"><label>${copy('Nomor penawaran')}<input name="number" maxlength="50" required value="${escapeHtml(quote?.number || `QTN-${record.id}`)}" ${disabled}></label>
+        <label>${copy('Nilai penawaran (Rp)')}<input name="amount" type="number" min="1" max="999999999999" step="1" required value="${quote?.amount ?? ''}" ${disabled}></label>
+        <label class="wide">${copy('Catatan penawaran')}<textarea name="note" maxlength="600" rows="2" ${disabled}>${escapeHtml(quote?.note)}</textarea></label>
+        ${record.outcome ? '' : `<div class="field-actions wide"><button class="button button-secondary" name="mode" value="draft">${copy('Simpan draf')}</button><button class="button button-primary" name="mode" value="sent">${quote?.sentAt ? copy('Perbarui penawaran terkirim') : copy('Tandai terkirim')}</button></div>`}</form>
+        ${quote?.sentAt && !record.outcome ? `<p class="subtle additional">${copy('Tombol menandai status di demo. Pengiriman penawaran dilakukan di luar demo.')}</p>` : ''}
       </section>
-      <section class="detail-section"><h3>Tindak lanjut</h3>
-        ${!quote?.sentAt ? '<p class="subtle">Jadwal tersedia setelah penawaran ditandai terkirim.</p>' : `
-        ${follow?.done ? `<p class="subtle">Jadwal sebelumnya selesai. ${escapeHtml(follow.result || '')}</p>` : ''}
-        <form class="fields" id="follow-form"><label>Tanggal<input name="day" type="date" min="${localDay()}" required value="${escapeHtml(follow && !follow.done ? follow.day : '')}" ${disabled}></label>
-        <label>Kegiatan<input name="note" maxlength="140" required placeholder="Contoh: Konfirmasi keputusan" value="${escapeHtml(follow && !follow.done ? follow.note : '')}" ${disabled}></label>
-        ${record.outcome ? '' : '<div class="field-actions wide"><button class="button button-secondary">Simpan jadwal</button></div>'}</form>
-        ${follow && !follow.done && !record.outcome ? '<form id="complete-form" class="inline-form additional"><label>Hasil tindak lanjut<input name="result" maxlength="180" required placeholder="Contoh: Pelanggan meminta revisi harga"></label><button class="button button-secondary">Tandai selesai</button></form>' : ''}
-        ${record.outcome ? '' : '<form id="outcome-form" class="inline-form additional"><label>Keputusan pelanggan<select name="outcome" required><option value="">Pilih keputusan</option><option value="won">Penawaran diterima</option><option value="lost">Tidak lanjut</option></select></label><button class="button button-secondary">Simpan keputusan</button></form>'}
+      <section class="detail-section"><h3>${copy('Tindak lanjut')}</h3>
+        ${!quote?.sentAt ? `<p class="subtle">${copy('Jadwal tersedia setelah penawaran ditandai terkirim.')}</p>` : `
+        ${follow?.done ? `<p class="subtle">${copy('Jadwal sebelumnya selesai.')} ${escapeHtml(follow.result || '')}</p>` : ''}
+        <form class="fields" id="follow-form"><label>${copy('Tanggal')}<input name="day" type="date" min="${localDay()}" required value="${escapeHtml(follow && !follow.done ? follow.day : '')}" ${disabled}></label>
+        <label>${copy('Kegiatan')}<input name="note" maxlength="140" required placeholder="${copy('Contoh: Konfirmasi keputusan')}" value="${escapeHtml(follow && !follow.done ? followNote(record) : '')}" ${disabled}></label>
+        ${record.outcome ? '' : `<div class="field-actions wide"><button class="button button-secondary">${copy('Simpan jadwal')}</button></div>`}</form>
+        ${follow && !follow.done && !record.outcome ? `<form id="complete-form" class="inline-form additional"><label>${copy('Hasil tindak lanjut')}<input name="result" maxlength="180" required placeholder="${copy('Contoh: Pelanggan meminta revisi harga')}"></label><button class="button button-secondary">${copy('Tandai selesai')}</button></form>` : ''}
+        ${record.outcome ? '' : `<form id="outcome-form" class="inline-form additional"><label>${copy('Keputusan pelanggan')}<select name="outcome" required><option value="">${copy('Pilih keputusan')}</option><option value="won">${copy('Penawaran diterima')}</option><option value="lost">${copy('Tidak lanjut')}</option></select></label><button class="button button-secondary">${copy('Simpan keputusan')}</button></form>`}
         `}</section>
-      <section class="detail-section"><h3>Riwayat aktivitas</h3><ol class="timeline">${record.timeline.map((entry) => `<li><span>${escapeHtml(entry.text)}</span><small>${dateLabel(entry.at, dateTime)}</small></li>`).join('')}</ol></section>
+      <section class="detail-section"><h3>${copy('Riwayat aktivitas')}</h3><ol class="timeline">${record.timeline.map((entry) => `<li><span>${escapeHtml(timelineText(entry))}</span><small>${dateLabel(entry.at, dateTime)}</small></li>`).join('')}</ol></section>
     </div>`;
 }
 
@@ -285,7 +356,7 @@ function values(form) {
 function requireText(form, data) {
   const blank = [...form.querySelectorAll('[required]')].find((field) => !data[field.name]);
   if (!blank) return true;
-  blank.setCustomValidity('Isi kolom ini.');
+  blank.setCustomValidity(copy('Isi kolom ini.'));
   blank.reportValidity();
   blank.addEventListener('input', () => blank.setCustomValidity(''), { once: true });
   return false;
@@ -297,47 +368,53 @@ function submitRequest(form, data) {
     ...data, quantity: Number(data.quantity), id: Math.max(100, ...records.map((entry) => entry.id)) + 1,
     createdAt: new Date().toISOString(), owner: '', quote: null, outcome: '', followUp: null, timeline: [],
   };
-  log(record, 'Permintaan masuk dari formulir pelanggan.');
+  log(record, 'request');
   records.unshift(record);
-  save('Permintaan tercatat di dashboard sales.');
+  try { sessionStorage.removeItem(draftKey); } catch { /* Session storage can be disabled. */ }
+  save(copy('Permintaan tercatat di dashboard sales.'));
   updateCount();
-  content.innerHTML = `<section class="panel success"><span class="success-icon" aria-hidden="true">✓</span><h1>Permintaan tercatat</h1><p>Nomor permintaan Anda <strong>${reference(record)}</strong>.</p>
-    <p>Dalam demo ini, data muncul langsung di dashboard sales.</p><div class="field-actions"><a class="button button-primary" href="#dashboard">Buka dashboard sales</a><button class="button button-secondary" type="button" data-reset-form>Buat permintaan lagi</button></div></section>`;
+  content.innerHTML = `<section class="panel success"><span class="success-icon" aria-hidden="true">✓</span><h1>${copy('Permintaan tercatat')}</h1><p>${copy('Nomor permintaan Anda')} <strong>${reference(record)}</strong>.</p>
+    <p>${copy('Dalam demo ini, data muncul langsung di dashboard sales.')}</p><div class="field-actions"><a class="button button-primary" href="#dashboard">${copy('Buka dashboard sales')}</a><button class="button button-secondary" type="button" data-reset-form>${copy('Buat permintaan lagi')}</button></div></section>`;
   content.focus();
 }
 
 function updateRecord(form, data, submitter) {
   const record = records.find((entry) => entry.id === activeId);
   if (!record || record.outcome || !requireText(form, data)) return;
-  let message;
+  let event;
+  let details;
   switch (form.id) {
     case 'owner-form':
       record.owner = data.owner;
-      message = `PIC penjualan ditetapkan ke ${data.owner}.`;
+      event = 'assigned';
+      details = { owner: data.owner };
       break;
     case 'quote-form': {
       const sent = submitter?.value === 'sent';
       record.quote = { number: data.number, amount: Number(data.amount), note: data.note, sentAt: sent ? new Date().toISOString() : null };
-      message = `${data.number} ${sent ? 'ditandai terkirim' : 'disimpan sebagai draf'}.`;
+      event = sent ? 'sent' : 'draft';
+      details = { number: data.number };
       break;
     }
     case 'follow-form':
-      record.followUp = { day: data.day, note: data.note, done: false };
-      message = `Tindak lanjut dijadwalkan pada ${dateLabel(data.day, longDate)} · ${data.note}`;
+      record.followUp = { day: data.day, note: data.note, sample: false, done: false };
+      event = 'scheduled';
+      details = { day: data.day, note: data.note };
       break;
     case 'complete-form':
       record.followUp.done = true;
       record.followUp.result = data.result;
-      message = `Tindak lanjut selesai · ${data.result}`;
+      event = 'completed';
+      details = { result: data.result };
       break;
     case 'outcome-form':
       record.outcome = data.outcome;
-      message = `Keputusan pelanggan: ${stages[data.outcome][0].toLowerCase()}.`;
+      event = 'decision';
+      details = { outcome: data.outcome };
       break;
     default: return;
   }
-  log(record, message);
-  save(message);
+  save(log(record, event, details));
   if (view !== 'formulir') renderWorkspace();
   updateCount();
   const scroll = detail.querySelector('.detail-body').scrollTop;
@@ -395,9 +472,28 @@ document.querySelector('.skip').addEventListener('click', (event) => {
   event.preventDefault();
   content.focus();
 });
+document.querySelector('[data-language-link]')?.addEventListener('click', () => {
+  const request = content.querySelector('#request-form');
+  if (!request) return;
+  try {
+    sessionStorage.setItem(draftKey, JSON.stringify(Object.fromEntries(new FormData(request))));
+  } catch { /* Session storage can be disabled. */ }
+});
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && document.body.classList.contains('menu-open')) { setMenu(false); menu.focus(); }
 });
 window.addEventListener('hashchange', () => renderView({ focus: true }));
+document.addEventListener('invalid', ({ target: field }) => {
+  const validity = field.validity;
+  if (validity.customError) return;
+  if (validity.valueMissing) field.setCustomValidity(copy('Isi kolom ini.'));
+  else if (validity.typeMismatch && field.type === 'email') field.setCustomValidity(copy('Masukkan alamat email yang valid.'));
+  else if (validity.rangeUnderflow) field.setCustomValidity(copy('Masukkan nilai minimal {limit}.', { limit: field.min }));
+  else if (validity.rangeOverflow) field.setCustomValidity(copy('Masukkan nilai maksimal {limit}.', { limit: field.max }));
+  else if (validity.stepMismatch) field.setCustomValidity(copy('Masukkan bilangan bulat.'));
+  if (field.validity.customError) {
+    field.addEventListener('input', () => field.setCustomValidity(''), { once: true });
+  }
+}, true);
 updateCount();
 renderView();

@@ -101,7 +101,7 @@ input::placeholder, textarea::placeholder { color: #637387; }
 textarea { resize: vertical; }
 .filters input { padding-left: 1.95rem; }
 .filters select { width: auto; max-width: 100%; flex: 0 1 auto; }
-.table-wrap { max-width: 100%; overflow: auto; }
+.table-wrap { position: relative; max-width: 100%; overflow: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; font-size: .8rem; }
 thead { background: #f1f5f9; color: #42556d; font-size: .72rem; }
 th, td { padding: .68rem .52rem; }

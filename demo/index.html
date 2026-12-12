@@ -7,6 +7,9 @@
   <meta name="theme-color" content="#142131">
   <title>Sales Workspace · Dwijaya Selaras</title>
   <link rel="stylesheet" href="demo.css">
+  <link rel="stylesheet" href="../language-switch.css">
+  <script src="../language-switch.js" defer></script>
+  <script src="demo-copy.js" defer></script>
   <script src="demo.js" defer></script>
 </head>
 <body>
@@ -31,7 +34,7 @@
         <button class="menu-button" id="menu-button" aria-label="Menu navigasi" aria-controls="sidebar" aria-expanded="false" type="button">☰</button>
         <span class="topbar-division">Material Handling</span><span class="topbar-slash" aria-hidden="true">/</span><strong id="breadcrumb">Dashboard</strong>
       </div>
-      <span class="demo-label"><span aria-hidden="true"></span>Mode demo</span>
+      <div class="topbar-actions"><span class="demo-label"><span aria-hidden="true"></span>Mode demo</span><!-- language-switch --></div>
     </header>
     <main id="content" tabindex="-1"></main>
   </div>
@@ -61,8 +64,8 @@
         <fieldset>
           <legend>Detail unit dan suku cadang</legend>
           <div class="fields">
-            <label>Tipe hoist <span>*</span><select name="type" required><option value="">Pilih tipe</option><option>Wire Rope Hoist</option><option>Electric Chain Hoist</option><option>Belum diketahui</option></select></label>
-            <label>Kapasitas <span>*</span><select name="capacity" required><option value="">Pilih kapasitas</option><option>1 ton</option><option>2 ton</option><option>3 ton</option><option>5 ton</option><option>7,5 ton</option><option>10 ton</option><option>20–30 ton</option><option>40–80 ton</option><option>Lainnya / belum diketahui</option></select></label>
+            <label>Tipe hoist <span>*</span><select name="type" required><option value="">Pilih tipe</option><option>Wire Rope Hoist</option><option>Electric Chain Hoist</option><option value="Belum diketahui">Belum diketahui</option></select></label>
+            <label>Kapasitas <span>*</span><select name="capacity" required><option value="">Pilih kapasitas</option><option>1 ton</option><option>2 ton</option><option>3 ton</option><option>5 ton</option><option value="7,5 ton">7,5 ton</option><option>10 ton</option><option>20–30 ton</option><option>40–80 ton</option><option value="Lainnya / belum diketahui">Lainnya / belum diketahui</option></select></label>
             <label>Model / nomor seri<input name="serial" maxlength="80" placeholder="Sesuai nameplate unit"></label>
             <label>Jumlah <span>*</span><input name="quantity" type="number" value="1" min="1" max="9999" step="1" required></label>
             <label class="wide">Nama suku cadang <span>*</span><input name="part" maxlength="120" required placeholder="Contoh: Limit switch atau nomor part"></label>

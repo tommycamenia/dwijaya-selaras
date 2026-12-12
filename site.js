@@ -1,6 +1,7 @@
 const menuButton = document.querySelector('.menu-toggle');
 const navigation = document.querySelector('#main-nav');
 const compactLayout = window.matchMedia('(max-width: 58rem)');
+const language = document.documentElement.lang;
 const navigationGroups = [...navigation.querySelectorAll('.nav-group')];
 
 function closeGroups(except) {
@@ -59,7 +60,7 @@ for (const link of navigation.querySelectorAll('a')) {
 const whatsappNumber = contactConfig.whatsappNumber.trim();
 if (/^[1-9]\d{7,14}$/.test(whatsappNumber)) {
   const chatUrl = new URL(`https://wa.me/${whatsappNumber}`);
-  chatUrl.searchParams.set('text', contactConfig.whatsappMessage);
+  chatUrl.searchParams.set('text', language === 'en' ? contactConfig.whatsappMessageEn : contactConfig.whatsappMessage);
   for (const link of document.querySelectorAll('[data-whatsapp]')) {
     link.href = chatUrl.href;
     link.hidden = false;
@@ -74,8 +75,8 @@ if (catalogSearch) {
   const empty = catalog.querySelector('[data-catalog-empty]');
   catalogSearch.hidden = false;
   input.addEventListener('input', () => {
-    const query = input.value.toLocaleLowerCase('id').trim();
-    for (const entry of entries) entry.hidden = !entry.textContent.toLocaleLowerCase('id').includes(query);
+    const query = input.value.toLocaleLowerCase(language).trim();
+    for (const entry of entries) entry.hidden = !entry.textContent.toLocaleLowerCase(language).includes(query);
     empty.hidden = entries.some((entry) => !entry.hidden);
   });
 }
@@ -101,7 +102,8 @@ if (contactForm) {
   contactForm.addEventListener('submit', (event) => {
     event.preventDefault();
     const data = new FormData(contactForm);
-    const subject = encodeURIComponent(`Konsultasi ${data.get('topic')}`);
+    const topic = data.get('topic');
+    const subject = encodeURIComponent(language === 'en' ? `Inquiry about ${topic}` : `Konsultasi ${topic}`);
     const body = encodeURIComponent(`${data.get('message')}\n\n${data.get('name')}\n${data.get('email')}`);
     location.href = `mailto:dselaras@yahoo.com?subject=${subject}&body=${body}`;
   });

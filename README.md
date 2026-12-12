@@ -14,15 +14,19 @@ Buka `dist/index.html` di browser. Build memerlukan Node.js dan menggunakan pust
 
 Navigasi produk, peralatan, galeri, klien, dan profil memakai halaman internal. Tautan PDF katalog bersumber dari situs resmi Dwijaya Selaras. Logo dan foto dokumentasi perusahaan berada di `assets/official/`. Gambar latar industri di `assets/` adalah ilustrasi.
 
+## Bahasa
+
+Gunakan pemilih **ID / EN** untuk membuka halaman yang sama dalam bahasa lain. Halaman Indonesia memakai alamat yang sudah ada dan halaman Inggris berada di `/en/`. Teks Inggris untuk halaman statis dikelola di `english-copy.mjs`. Teks yang ditampilkan saat demo berjalan dikelola di `demo/demo-copy.js`. Kedua versi memakai PDF katalog yang sama.
+
 ## WhatsApp bisnis
 
-Isi `whatsappNumber` di `contact-config.js` dengan nomor WhatsApp bisnis dalam format internasional tanpa tanda `+`. Pesan pembuka dapat diatur lewat `whatsappMessage`. Jalankan `node build.mjs` kembali untuk menampilkan tombol di halaman Kontak dan tombol mengambang. Selama nomor kosong, pengunjung dapat menggunakan telepon atau email.
+Isi `whatsappNumber` di `contact-config.js` dengan nomor WhatsApp bisnis dalam format internasional tanpa tanda `+`. Atur pesan pembuka Indonesia dan Inggris lewat `whatsappMessage` dan `whatsappMessageEn`. Jalankan `node build.mjs` kembali untuk menampilkan tombol di halaman Kontak dan tombol mengambang. Selama nomor kosong, pengunjung dapat menggunakan telepon atau email.
 
 ## Prototipe penjualan suku cadang
 
 Buka **Material Handling → Suku Cadang** dan pilih **Coba Formulir Suku Cadang**. Isi formulir di tab baru dengan data contoh, lalu buka dashboard dan pilih nomor RFQ yang baru dibuat. Tetapkan PIC, simpan draf penawaran atau tandai sebagai terkirim, lalu jadwalkan tindak lanjut dan catat keputusan pelanggan. Dashboard juga bisa dibuka langsung dari `dist/demo/index.html`.
 
-Prototipe berisi data fiktif dan menyimpan perubahan di penyimpanan lokal browser yang digunakan untuk demo. Penandaan penawaran terkirim hanya mengubah status pada prototipe.
+Prototipe berisi data fiktif dan menyimpan perubahan di penyimpanan lokal browser. Kedua bahasa memakai data yang sama ketika diakses dari situs atau server lokal yang sama. Penandaan penawaran terkirim hanya mengubah status pada prototipe.
 
 ## Paket GPT Site
 
