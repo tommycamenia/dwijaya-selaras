@@ -18,8 +18,15 @@ export async function createRequest(db, input, { id = crypto.randomUUID(), now =
 
 export async function listRequests(db, identity) {
   if (!authorized(identity)) return { error: 'forbidden' };
-  const result = await db.prepare('SELECT id, created_at, updated_at, name, email, phone, topic, message, status, assignee, follow_up FROM sales_requests ORDER BY created_at DESC LIMIT 200').all();
+  const result = await db.prepare('SELECT id, created_at, updated_at, name, email, phone, topic, message, status, assignee, follow_up FROM sales_requests WHERE NOT EXISTS (SELECT 1 FROM archived_requests WHERE request_id = sales_requests.id) ORDER BY created_at DESC LIMIT 200').all();
   return { requests: result.results };
+}
+
+export async function archiveRequest(db, identity, id, now = new Date().toISOString()) {
+  if (!authorized(identity)) return { error: 'forbidden' };
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return { error: 'invalid_fields' };
+  const result = await db.prepare('INSERT OR IGNORE INTO archived_requests (request_id, archived_at) SELECT id, ? FROM sales_requests WHERE id = ?').bind(now, id).run();
+  return result.meta?.changes ? { ok: true } : { error: 'not_found' };
 }
 
 export async function updateRequest(db, identity, id, input, now = new Date().toISOString()) {

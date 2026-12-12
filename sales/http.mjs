@@ -1,4 +1,4 @@
-import { createRequest, listRequests, updateRequest } from './service.mjs';
+import { createRequest, listRequests, updateRequest, archiveRequest } from './service.mjs';
 
 const origins = new Set([
   'https://dwijaya-selaras.workspace-984389.chatgpt.site',
@@ -32,6 +32,11 @@ export async function handleSalesRequest(request, db, identity) {
     return json(result, result.error ? 403 : 200);
   }
   const match = url.pathname.match(/^\/api\/sales\/requests\/([0-9a-f-]+)$/i);
+  if (request.method === 'DELETE' && match) {
+    if (!origin || origin !== url.origin) return json({ error: 'forbidden' }, 403);
+    const result = await archiveRequest(db, identity, match[1]);
+    return json(result, result.error === 'forbidden' ? 403 : result.error === 'not_found' ? 404 : result.error ? 400 : 200);
+  }
   if (request.method === 'PATCH' && match) {
     // Writes to the dashboard must be same-origin to prevent cross-site requests.
     if (!origin || origin !== url.origin) return json({ error: 'forbidden' }, 403);

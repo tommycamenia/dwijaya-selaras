@@ -21,6 +21,18 @@ function render() {
     const button = element('button', 'Simpan tindak lanjut'); button.type = 'submit';
     const feedback = element('p'); feedback.setAttribute('role', 'status');
     form.append(field('Status', status), field('PIC', assignee), field('Catatan tindak lanjut', follow), button, feedback);
+    const archive = element('button', 'Arsipkan permintaan'); archive.type = 'button';
+    archive.addEventListener('click', async () => {
+      if (!window.confirm('Arsipkan permintaan ini? Permintaan tidak lagi muncul di daftar aktif.')) return;
+      archive.disabled = true; feedback.textContent = 'Mengarsipkan…';
+      try {
+        const response = await fetch(`/api/sales/requests/${encodeURIComponent(record.id)}`, { method: 'DELETE' });
+        if (!response.ok) throw new Error();
+        requests = requests.filter((item) => item.id !== record.id); render();
+        notice.textContent = 'Permintaan diarsipkan.';
+      } catch { feedback.textContent = 'Tidak dapat mengarsipkan. Silakan coba lagi.'; archive.disabled = false; }
+    });
+    form.append(archive);
     form.addEventListener('submit', async (event) => {
       event.preventDefault(); button.disabled = true; feedback.textContent = 'Menyimpan…';
       try {

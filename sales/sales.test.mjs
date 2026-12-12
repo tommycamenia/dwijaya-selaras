@@ -7,6 +7,7 @@ import { handleSalesRequest } from './http.mjs';
 function database() {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(readFileSync(new URL('../drizzle/0000_sales_requests.sql', import.meta.url), 'utf8'));
+  sqlite.exec(readFileSync(new URL('../drizzle/0001_archived_requests.sql', import.meta.url), 'utf8'));
   return { prepare(query) { return {
     bind(...args) { return { run: async () => ({ meta: { changes: Number(sqlite.prepare(query).run(...args).changes) } }) }; },
     all: async () => ({ results: sqlite.prepare(query).all() }),
@@ -30,6 +31,11 @@ test('public request is stored; only the owner can read or update it', async () 
   assert.equal((await update('https://evil.example', owner)).status, 403);
   assert.equal((await update(base, null)).status, 403);
   assert.equal((await update(base, owner)).status, 200);
+  const archive = (origin, identity) => handleSalesRequest(request(`/api/sales/requests/${id}`, { method: 'DELETE', headers: { origin } }), db, identity);
+  assert.equal((await archive(base, null)).status, 403);
+  assert.equal((await archive('https://evil.example', owner)).status, 403);
+  assert.equal((await archive(base, owner)).status, 200);
+  assert.equal((await (await handleSalesRequest(request('/api/sales/requests'), db, owner)).json()).requests.length, 0);
 });
 
 test('rejects invalid input and unapproved cross-origin submissions', async () => {
