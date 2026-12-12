@@ -35,3 +35,9 @@ Jalankan `node build.mjs` untuk membuat halaman internal dan menyalin aset serta
 ## GitHub Pages
 
 GitHub Actions menjalankan `node build.mjs` dan menerbitkan direktori `dist/` setiap ada push ke `main`. Pengaturan Pages menggunakan **GitHub Actions** sebagai sumber penerbitan.
+
+## Alamat lama dan peluncuran domain
+
+Build menyediakan halaman pengalihan HTML untuk 15 alamat utama situs lama, misalnya `/contact-us/` ke `/kontak.html`. Ini adalah pengalihan di sisi halaman, bukan HTTP 301; perilaku alamat tanpa garis miring dan pengindeksan bergantung pada hosting. Uji setiap alamat lama pada domain tujuan sebelum perpindahan. Alamat detail peralatan, artikel, dan berkas `/_files/` belum dipetakan. PDF katalog masih menggunakan alamat situs lama: pertahankan akses ke berkas tersebut atau siapkan salinan yang diizinkan dan perbarui tautan sebelum situs lama dinonaktifkan.
+
+Formulir kontak saat ini hanya membuka draf email di perangkat pengunjung. Formulir produksi memerlukan layanan penerima dan pengujian pengiriman; jangan menganggap draf email sebagai pesan yang telah diterima. Nomor WhatsApp juga harus dikonfirmasi sebelum diisi.
