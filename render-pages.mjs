@@ -72,6 +72,8 @@ function renderContact() {
           <a href="https://www.google.com/maps/search/?api=1&amp;query=PT%20Dwijaya%20Selaras%20Alam%20Sutera">Lihat di peta</a></div>
       </address>
       <a class="button whatsapp" data-whatsapp hidden target="_blank" rel="noopener noreferrer">Chat WhatsApp</a>
+      <p>Anda juga dapat menggunakan formulir pada situs perusahaan saat ini.</p>
+      <a href="https://www.dwijayaselaras.com/contact-us" target="_blank" rel="noopener noreferrer">Buka formulir situs perusahaan</a>
     </div>
     <form class="topic-card contact-form" data-contact-form hidden>
       <h2>Siapkan pesan</h2><p>Formulir ini membuka draf di aplikasi email Anda.</p>
