@@ -99,12 +99,24 @@ if (photoDialog) {
 const contactForm = document.querySelector('[data-contact-form]');
 if (contactForm) {
   contactForm.hidden = false;
-  contactForm.addEventListener('submit', (event) => {
+  contactForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const data = new FormData(contactForm);
-    const topic = data.get('topic');
-    const subject = encodeURIComponent(language === 'en' ? `Inquiry about ${topic}` : `Konsultasi ${topic}`);
-    const body = encodeURIComponent(`${data.get('message')}\n\n${data.get('name')}\n${data.get('email')}`);
-    location.href = `mailto:dselaras@yahoo.com?subject=${subject}&body=${body}`;
+    const status = contactForm.querySelector('[data-contact-status]');
+    const button = contactForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    status.textContent = language === 'en' ? 'Sending…' : 'Mengirim…';
+    try {
+      const response = await fetch('https://dwijaya-selaras.workspace-984389.chatgpt.site/api/sales/requests', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(Object.fromEntries(data.entries())),
+      });
+      if (!response.ok) throw new Error('Request failed');
+      const result = await response.json();
+      status.textContent = language === 'en' ? `Request received. Reference: ${result.id}` : `Permintaan diterima. Nomor referensi: ${result.id}`;
+      contactForm.reset();
+    } catch {
+      status.textContent = language === 'en' ? 'Could not send your request. Please retry or contact us by phone or email.' : 'Permintaan belum terkirim. Silakan coba lagi atau hubungi kami melalui telepon atau email.';
+    } finally { button.disabled = false; }
   });
 }

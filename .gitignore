@@ -1,1 +1,6 @@
 /dist/
+/public/
+/node_modules/
+/.next/
+/.wrangler/
+/.sites-runtime/

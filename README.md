@@ -40,5 +40,9 @@ GitHub Actions menjalankan `node build.mjs` dan menerbitkan direktori `dist/` se
 
 Build menyediakan halaman pengalihan HTML untuk 15 alamat utama situs lama, misalnya `/contact-us/` ke `/kontak.html`. Ini adalah pengalihan di sisi halaman, bukan HTTP 301; perilaku alamat tanpa garis miring dan pengindeksan bergantung pada hosting. Uji setiap alamat lama pada domain tujuan sebelum perpindahan. Alamat detail peralatan, artikel, dan berkas `/_files/` belum dipetakan. PDF katalog masih menggunakan alamat situs lama: pertahankan akses ke berkas tersebut atau siapkan salinan yang diizinkan dan perbarui tautan sebelum situs lama dinonaktifkan.
 
-Formulir kontak saat ini hanya membuka draf email di perangkat pengunjung. Formulir produksi memerlukan layanan penerima dan pengujian pengiriman; jangan menganggap draf email sebagai pesan yang telah diterima. Nomor WhatsApp juga harus dikonfirmasi sebelum diisi.
+## Dashboard sales
+
+Formulir kontak mengirim permintaan ke API GPT Site dan menampilkan nomor referensi setelah penyimpanan berhasil. Dashboard tersedia pada `/sales/dashboard.html` di GPT Site, dengan akses awal terbatas ke akun ChatGPT `tommy@camenia.com`. Data disimpan bersama dalam D1; halaman GitHub Pages memakai API GPT Site yang sama. Daftar menampilkan hingga 200 permintaan terbaru. Nomor WhatsApp masih kosong sampai dikonfirmasi.
+
+Situs GPT dibangun sebagai Worker: jalankan `node scripts/prepare-sales-public.mjs`, lalu `node scripts/run-framework.mjs build`. Konfigurasi database tercantum di `.openai/hosting.json`, dan migrasi berada di `drizzle/`. Untuk GitHub Pages, `node build.mjs` tetap menghasilkan situs statis di `dist/`. Alamat asal untuk pengiriman formulir dibatasi di `sales/http.mjs`; perbarui daftar sebelum memakai domain baru.
 

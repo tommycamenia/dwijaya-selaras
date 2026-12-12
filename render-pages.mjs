@@ -72,16 +72,15 @@ function renderContact() {
           <a href="https://www.google.com/maps/search/?api=1&amp;query=PT%20Dwijaya%20Selaras%20Alam%20Sutera">Lihat di peta</a></div>
       </address>
       <a class="button whatsapp" data-whatsapp hidden target="_blank" rel="noopener noreferrer">Chat WhatsApp</a>
-      <p>Anda juga dapat menggunakan formulir pada situs perusahaan saat ini.</p>
-      <a href="https://www.dwijayaselaras.com/contact-us" target="_blank" rel="noopener noreferrer">Buka formulir situs perusahaan</a>
     </div>
     <form class="topic-card contact-form" data-contact-form hidden>
-      <h2>Siapkan pesan</h2><p>Formulir ini membuka draf di aplikasi email Anda.</p>
+      <h2>Kirim permintaan</h2><p>Permintaan Anda akan masuk ke dashboard sales untuk ditindaklanjuti.</p>
       <label>Nama<input name="name" autocomplete="name" maxlength="80" required></label>
       <label>Email<input type="email" name="email" autocomplete="email" maxlength="120" required></label>
-      <label>Topik<select name="topic"><option>Material Handling</option><option>Water Technology</option><option>Informasi umum</option></select></label>
-      <label>Pesan<textarea name="message" rows="4" maxlength="800" required></textarea></label>
-      <button type="submit" class="button button-primary">Buka Draf Email</button>
+      <label>Telepon<input type="tel" name="phone" autocomplete="tel" maxlength="40"></label>
+      <label>Topik<select name="topic"><option value="material-handling">Material Handling</option><option value="water-technology">Water Technology</option><option value="general">Informasi umum</option></select></label>
+      <label>Pesan<textarea name="message" rows="4" maxlength="4000" required></textarea></label>
+      <button type="submit" class="button button-primary">Kirim permintaan</button><p data-contact-status role="status" aria-live="polite"></p>
     </form>
   </section>`;
 }

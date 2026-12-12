@@ -8,6 +8,8 @@ export const english = Object.freeze({
   "Biomedia menyediakan permukaan bagi mikroorganisme untuk tumbuh.": "Biomedia provide a surface for microorganisms to grow.",
   "Brosur produk": "Product brochure",
   "Buka Draf Email": "Open Email Draft",
+  "Kirim permintaan": "Send request",
+  "Permintaan Anda akan masuk ke dashboard sales untuk ditindaklanjuti.": "Your request will be sent to the sales dashboard for follow-up.",
   "Anda juga dapat menggunakan formulir pada situs perusahaan saat ini.": "You can also use the contact form on the current company website.",
   "Buka formulir situs perusahaan": "Open company website contact form",
   "Buku panduan dan referensi komponen": "User manual and parts reference",
