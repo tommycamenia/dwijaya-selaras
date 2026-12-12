@@ -31,3 +31,7 @@ Prototipe berisi data fiktif dan menyimpan perubahan di penyimpanan lokal browse
 ## Paket GPT Site
 
 Jalankan `node build.mjs` untuk membuat halaman internal dan menyalin aset serta prototipe ke `dist/`. Pada GPT Site, beranda berada di `/` dan prototipe di `/demo/`. Konfigurasi hosting tersimpan di `.openai/hosting.json`.
+
+## GitHub Pages
+
+GitHub Actions menjalankan `node build.mjs` dan menerbitkan direktori `dist/` setiap ada push ke `main`. Pengaturan Pages menggunakan **GitHub Actions** sebagai sumber penerbitan.
