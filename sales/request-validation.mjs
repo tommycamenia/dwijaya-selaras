@@ -12,5 +12,15 @@ export function validateRequest(input) {
   if (!data.name || !data.message || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email) || !topics.has(data.topic)) {
     return { error: 'invalid_fields' };
   }
+  data.kind = input.kind === 'parts' ? 'parts' : 'contact';
+  if (data.kind === 'parts') {
+    for (const [key, limit] of Object.entries({ company: 150, equipment: 100, capacity: 60, serial: 100, part: 150 })) {
+      if (typeof input[key] !== 'string' || input[key].trim().length > limit) return { error: 'invalid_' + key };
+      data[key] = input[key].trim();
+    }
+    data.quantity = Number(input.quantity);
+    if (!data.company || !data.equipment || !data.capacity || !data.part || !Number.isInteger(data.quantity) || data.quantity < 1 || data.quantity > 100000) return { error: 'invalid_fields' };
+    data.topic = 'material-handling';
+  }
   return { data };
 }

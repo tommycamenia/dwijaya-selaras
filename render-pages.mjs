@@ -54,8 +54,8 @@ function renderClients(groups) {
 
 function renderDemo() {
   return `<section class="demo-callout" aria-labelledby="parts-demo-title">
-    <div><h2 id="parts-demo-title">Coba alur permintaan suku cadang</h2><p id="parts-demo-note">Gunakan data contoh. Formulir membuka tab baru dan menyimpan data demo di browser.</p></div>
-    <a class="button button-primary" href="demo/index.html#formulir" target="_blank" rel="noopener noreferrer" aria-describedby="parts-demo-note">Coba Formulir Suku Cadang</a>
+    <div><h2 id="parts-demo-title">Permintaan suku cadang</h2><p id="parts-demo-note">Kirim kebutuhan suku cadang kepada tim sales kami.</p></div>
+    <a class="button button-primary" href="https://dwijaya-selaras.workspace-984389.chatgpt.site/sales/rfq.html" target="_blank" rel="noopener noreferrer" aria-describedby="parts-demo-note">Kirim permintaan suku cadang</a>
   </section>`;
 }
 

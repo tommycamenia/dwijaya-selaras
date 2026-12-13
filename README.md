@@ -42,7 +42,9 @@ Build menyediakan halaman pengalihan HTML untuk 15 alamat utama situs lama, misa
 
 ## Dashboard sales
 
-Formulir kontak mengirim permintaan ke API GPT Site dan menampilkan nomor referensi setelah penyimpanan berhasil. Dashboard tersedia pada `/sales/dashboard.html` di GPT Site, dengan akses awal terbatas ke akun ChatGPT `tommy@camenia.com`. Data disimpan bersama dalam D1; halaman GitHub Pages memakai API GPT Site yang sama. Daftar menampilkan hingga 200 permintaan terbaru. Nomor WhatsApp masih kosong sampai dikonfirmasi.
+Formulir kontak dan formulir suku cadang (`/sales/rfq.html`) mengirim permintaan ke API GPT Site dan menampilkan nomor referensi setelah penyimpanan berhasil. Dashboard tersedia pada `/sales/dashboard.html` di GPT Site, dengan akses awal terbatas ke akun ChatGPT `tommy@camenia.com`. Data disimpan bersama dalam D1; halaman GitHub Pages memakai API GPT Site yang sama. Daftar menampilkan hingga 200 permintaan terbaru dan 20 aktivitas terbaru per permintaan. Nomor WhatsApp masih kosong sampai dikonfirmasi.
+
+Dashboard mencatat PIC, status, penawaran, jadwal dan hasil tindak lanjut, keputusan pelanggan, serta riwayat pembaruan. Status penawaran **ditandai terkirim** hanya mencatat status; penawaran harus dikirim kepada pelanggan melalui saluran lain. Tombol arsip mengeluarkan permintaan dari daftar aktif tanpa menghapus data dari database. Demo lama tetap menggunakan data fiktif dan penyimpanan browser, terpisah dari data produksi.
 
 Situs GPT dibangun sebagai Worker: jalankan `node scripts/prepare-sales-public.mjs`, lalu `node scripts/run-framework.mjs build`. Konfigurasi database tercantum di `.openai/hosting.json`, dan migrasi berada di `drizzle/`. Untuk GitHub Pages, `node build.mjs` tetap menghasilkan situs statis di `dist/`. Alamat asal untuk pengiriman formulir dibatasi di `sales/http.mjs`; perbarui daftar sebelum memakai domain baru.
 
