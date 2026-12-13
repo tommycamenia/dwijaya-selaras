@@ -10,7 +10,7 @@ cd dwijaya-selaras
 node build.mjs
 ```
 
-Buka `dist/index.html` di browser. Build memerlukan Node.js dan menggunakan pustaka bawaan saja.
+Build memerlukan Node.js dan menggunakan pustaka bawaan saja. Untuk mencoba prototipe yang memakai modul JavaScript, sajikan `dist/` lewat server HTTP lokal, misalnya `python -m http.server 8000 --directory dist`, lalu buka `http://localhost:8000/`.
 
 Navigasi produk, peralatan, galeri, klien, dan profil memakai halaman internal. Tautan PDF katalog bersumber dari situs resmi Dwijaya Selaras. Logo dan foto dokumentasi perusahaan berada di `assets/official/`. Gambar latar industri di `assets/` adalah ilustrasi.
 
@@ -27,6 +27,8 @@ Isi `whatsappNumber` di `contact-config.js` dengan nomor WhatsApp bisnis dalam f
 Buka **Material Handling → Suku Cadang** dan pilih **Coba Formulir Suku Cadang**. Isi formulir di tab baru dengan data contoh, lalu buka dashboard dan pilih nomor RFQ yang baru dibuat. Tetapkan PIC, simpan draf penawaran atau tandai sebagai terkirim, lalu jadwalkan tindak lanjut dan catat keputusan pelanggan. Dashboard juga bisa dibuka langsung dari `dist/demo/index.html`.
 
 Prototipe berisi data fiktif dan menyimpan perubahan di penyimpanan lokal browser. Kedua bahasa memakai data yang sama ketika diakses dari situs atau server lokal yang sama. Penandaan penawaran terkirim hanya mengubah status pada prototipe.
+
+Untuk demo pilot, pilih salah satu contoh di formulir dan kirim RFQ. Pada detail RFQ, cadangkan stok **DEMO-HH-LS05** atau catat estimasi pengadaan untuk **DEMO-HH-WR10**. Permintaan yang melebihi stok siap jual juga dapat dicatat sebagai pengadaan. Detail RFQ menampilkan permintaan lain dari perusahaan yang sama, revisi penawaran, dan riwayat aktivitas. Dashboard menghitung tindak lanjut yang sudah melewati jadwal.
 
 ## Paket GPT Site
 

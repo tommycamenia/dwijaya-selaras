@@ -208,3 +208,12 @@ legend { padding: 0 .55rem 0 0; margin-bottom: .65rem; font: 800 1.06rem/1.22 va
   .stat-icon { width: 1.6rem; height: 1.6rem; }
   .detail-header, .detail-body { padding-inline: .9rem; }
 }
+.pilot-entry { margin: 0 0 1.25rem; }
+.pilot-entry a { color: var(--blue, #174c9c); font-weight: 650; }
+.request-guide #pilot-cases { border-bottom: 1px solid var(--border, #dce3ec); }
+.pilot-case { width: 100%; margin-top: .65rem; flex-direction: column; align-items: flex-start; text-align: left; }
+.pilot-case small { color: var(--muted, #526175); font-size: .875rem; }
+#pilot-feedback:empty { display: none; }
+.pilot-history { margin: .55rem 0 0; padding-inline-start: 1.2rem; }
+.pilot-history li + li { margin-top: .35rem; }
+.pilot-history small { display: block; overflow-wrap: anywhere; }

@@ -11,6 +11,7 @@ const files = [
   'demo/demo.css',
   'demo/demo.js',
   'demo/demo-copy.js',
+  'demo/pilot.mjs',
   'assets/industrial-hero.jpg',
   'assets/material-handling.jpg',
   'assets/water-technology.jpg',

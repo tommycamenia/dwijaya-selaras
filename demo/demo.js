@@ -1,3 +1,5 @@
+import { availableStock, nextStock, pilotParts, relatedRequests, resolvePilotPart } from './pilot.mjs';
+
 const content = document.querySelector('#content');
 const detail = document.querySelector('#detail');
 const toast = document.querySelector('#toast');
@@ -30,6 +32,9 @@ const eventText = {
   scheduled: 'Tindak lanjut dijadwalkan pada {date} · {note}',
   completed: 'Tindak lanjut selesai · {result}',
   decision: 'Keputusan pelanggan: {decision}.',
+  reserved: '{quantity} unit {sku} dicadangkan untuk RFQ ini.',
+  procurement: 'Pengadaan {sku} dicatat dengan estimasi tiba {date}.',
+  stockCleared: 'Tindakan stok dibatalkan.',
 };
 
 const legacyEvents = [
@@ -118,6 +123,18 @@ function save(message) {
   toastTimer = setTimeout(() => { toast.hidden = true; }, 4200);
 }
 
+function mutate(action) {
+  const apply = () => {
+    try {
+      const latest = JSON.parse(localStorage.getItem(storageKey));
+      if (storageAvailable && Array.isArray(latest)) records = latest;
+    } catch { /* Continue with the in-memory records. */ }
+    action();
+  };
+  if (navigator.locks && location.protocol !== 'file:') return navigator.locks.request(storageKey, apply);
+  apply();
+}
+
 function reference(record) { return `RFQ-${String(record.id).padStart(4, '0')}`; }
 
 function state(record) {
@@ -176,6 +193,7 @@ function timelineText(entry) {
 
   const fields = { ...entry.details };
   if (fields.day) fields.date = dateLabel(fields.day, longDate);
+  if (fields.eta) fields.date = dateLabel(fields.eta, longDate);
   if (fields.outcome) fields.decision = stages[fields.outcome][0].toLowerCase();
   return copy(eventText[entry.event], fields);
 }
@@ -201,7 +219,7 @@ function matchesView(record) {
 
 function renderRows() {
   const found = records.filter(matchesView).filter((record) => {
-    const haystack = [reference(record), record.company, record.customer, record.part, record.quote?.number].join(' ').toLowerCase();
+    const haystack = [reference(record), record.company, record.customer, record.part, resolvePilotPart(record)?.sku, record.quote?.number].join(' ').toLowerCase();
     return (!status || state(record) === status) && (!search || haystack.includes(search));
   });
   const rows = content.querySelector('#rows');
@@ -209,6 +227,7 @@ function renderRows() {
   const visible = view === 'dashboard' ? found.slice(0, 6) : found;
   rows.innerHTML = visible.length ? visible.map((record) => {
     let context = `<strong>${escapeHtml(record.part)}</strong><small>${escapeHtml(copy(record.type))} · ${escapeHtml(copy(record.capacity))}</small>`;
+    if (record.stock) context += `<small>${copy(record.stock.kind === 'reserved' ? 'Stok dicadangkan' : 'Dalam pengadaan')}</small>`;
     if (view === 'penawaran') context = `<strong>${escapeHtml(record.quote.number)}</strong><small>${rupiah.format(record.quote.amount)}</small>`;
     if (view === 'tindak-lanjut') context = `<strong>${escapeHtml(followNote(record))}</strong><small>${dateLabel(record.followUp.day)} · ${followLabel(record)}</small>`;
     return `<tr>
@@ -224,12 +243,12 @@ function renderRows() {
 
 function renderStats() {
   const outstanding = records.filter((record) => state(record) === 'sent');
-  const due = agenda().filter((record) => record.followUp.day <= localDay()).length;
+  const overdue = agenda().filter((record) => record.followUp.day < localDay()).length;
   const cards = [
     ['▤', 'blue', copy('Permintaan masuk'), records.length, copy('Semua permintaan suku cadang')],
     ['◷', 'amber', copy('Permintaan baru'), records.filter((record) => state(record) === 'new').length, copy('Menunggu penugasan PIC')],
     ['≣', 'purple', copy('Penawaran aktif'), outstanding.length, copy('{amount} nilai penawaran', { amount: rupiah.format(outstanding.reduce((total, record) => total + record.quote.amount, 0)) })],
-    ['✓', 'green', copy('Tindak lanjut aktif'), agenda().length, copy('{due} jatuh tempo hari ini atau lebih awal', { due })],
+    ['✓', 'green', copy('Tindak lanjut aktif'), agenda().length, copy('{count} melewati jadwal', { count: overdue })],
   ];
   return `<div class="stats">${cards.map(([icon, color, label, total, caption]) => `<article class="stat panel">
     <div class="stat-head"><span>${label}</span><span class="stat-icon ${color}" aria-hidden="true">${icon}</span></div>
@@ -260,6 +279,7 @@ function renderWorkspace() {
   content.innerHTML = `<div class="page-head"><div><p class="eyebrow">HYUNDAI HOIST · MATERIAL HANDLING</p><h1>${views[view]}</h1><p>${description[view]}</p></div>
     <a class="button button-primary" href="#formulir"><span aria-hidden="true">＋</span> ${copy('Buat permintaan baru')}</a></div>
     ${isDashboard ? renderStats() : ''}
+    ${isDashboard ? `<p class="pilot-entry"><a href="#formulir">${copy('Coba dua skenario stok Hyundai Hoist')}</a></p>` : ''}
     <div class="${isDashboard ? 'dashboard-grid' : ''}"><section class="panel queue" aria-labelledby="queue-title">
       <div class="panel-heading queue-heading"><div><h2 id="queue-title">${isDashboard ? copy('Permintaan terbaru') : copy(titles[view])}</h2>
         <p>${isDashboard ? copy('Daftar permintaan dan perkembangan penawaran') : copy('Pilih nomor permintaan untuk membuka detail')}</p></div>${isDashboard ? `<a class="minor-link" href="#permintaan">${copy('Lihat semua')}</a>` : ''}</div>
@@ -288,6 +308,12 @@ function renderView({ focus = false } = {}) {
 
   if (view === 'formulir') {
     content.replaceChildren(document.querySelector('#request-template').content.cloneNode(true));
+    content.querySelector('#pilot-cases').innerHTML = `<h2>${copy('Skenario pilot Hyundai Hoist')}</h2>
+      <p>${copy('Pilih contoh untuk mengisi formulir. Part dan stok di bawah bersifat fiktif.')}</p>
+      ${pilotParts.map((part) => `<button type="button" class="button button-secondary pilot-case" data-pilot="${part.sku}">
+        <span>${copy(part.stock ? 'Skenario stok tersedia' : 'Skenario pesan ke pemasok')}</span>
+        <small>${part.name} · ${part.sku}</small></button>`).join('')}
+      <p id="pilot-feedback" role="status"></p>`;
     try {
       const saved = JSON.parse(sessionStorage.getItem(draftKey));
       const form = content.querySelector('#request-form');
@@ -305,10 +331,30 @@ function renderView({ focus = false } = {}) {
   }
 }
 
+function renderStock(record) {
+  const part = resolvePilotPart(record);
+  const ready = part ? availableStock(part, records) : 0;
+  const stock = record.stock;
+  const help = !part ? copy('Part ini belum cocok dengan katalog pilot. Periksa nomor part, tipe, dan kapasitas unit secara manual.')
+    : stock?.kind === 'reserved' ? copy('{quantity} unit dicadangkan untuk RFQ ini.', stock)
+    : stock?.kind === 'procurement' ? copy('Estimasi tiba {date} untuk {quantity} unit dari pemasok demo.', { ...stock, date: dateLabel(stock.eta, longDate) })
+    : ready >= record.quantity ? copy('Stok cukup untuk memenuhi permintaan ini.')
+    : copy('Stok belum cukup. Estimasi pengadaan {days} hari kalender.', { days: part.leadDays });
+  const action = stock ? 'clear' : ready >= record.quantity ? 'reserve' : 'procure';
+  const label = { clear: 'Batalkan tindakan stok', reserve: 'Cadangkan stok', procure: 'Catat pengadaan' }[action];
+  return `<section class="detail-section"><h3>${copy('Stok dan pengadaan demo')}</h3>
+    ${part ? `<p class="subtle"><strong>${part.sku}</strong> · ${part.name} · ${copy('{count} unit siap jual', { count: ready })}</p>` : ''}
+    <p class="subtle">${help}</p>
+    ${part && !record.outcome ? `<form id="stock-form" class="field-actions"><button class="button button-secondary" name="action" value="${action}">${copy(label)}</button></form>` : ''}
+    </section>`;
+}
+
 function renderDetail(record) {
   const quote = record.quote;
   const follow = record.followUp;
   const disabled = record.outcome ? 'disabled' : '';
+  const related = relatedRequests(record, records);
+  const revisions = record.quoteRevisions ?? [];
   detail.innerHTML = `<div class="detail-header"><div><p class="eyebrow">${reference(record)} · ${dateLabel(record.createdAt, longDate)}</p><h2 id="detail-title">${escapeHtml(record.company)}</h2>${badge(record)}</div><button class="close-button" type="button" data-close aria-label="${copy('Tutup detail')}">×</button></div>
     <div class="detail-body">
       <section class="detail-section"><h3>${copy('Kebutuhan pelanggan')}</h3><dl class="detail-fields">
@@ -318,6 +364,11 @@ function renderDetail(record) {
       <div><dt>${copy('Model / nomor seri')}</dt><dd>${escapeHtml(record.serial || '—')}</dd></div>
       ${record.description ? `<div class="wide"><dt>${copy('Catatan pelanggan')}</dt><dd>${escapeHtml(record.description)}</dd></div>` : ''}</dl>
       <form id="owner-form" class="inline-form"><label>${copy('PIC sales')}<select name="owner" required ${disabled}><option value="">${copy('Pilih PIC')}</option>${people.map((person) => `<option ${person === record.owner ? 'selected' : ''}>${person}</option>`).join('')}</select></label><button class="button button-secondary" ${disabled}>${copy('Simpan PIC')}</button></form></section>
+      <section class="detail-section"><h3>${copy('Riwayat permintaan perusahaan')}</h3>
+        ${related.length ? `<ul class="pilot-history">${related.map((entry) => `<li><strong>${reference(entry)}</strong> · ${escapeHtml(entry.part)} · ${dateLabel(entry.createdAt)} · ${badge(entry)}</li>`).join('')}</ul>`
+          : `<p class="subtle">${copy('Belum ada permintaan lain untuk perusahaan ini.')}</p>`}
+      </section>
+      ${renderStock(record)}
       <section class="detail-section"><h3>${copy('Penawaran')}</h3>
         ${quote?.sentAt ? `<p class="subtle">${copy('Ditandai terkirim pada {date}.', { date: dateLabel(quote.sentAt, longDate) })}</p>` : `<p class="subtle">${copy('Catat penawaran setelah spesifikasi suku cadang diperiksa.')}</p>`}
         <form class="fields" id="quote-form"><label>${copy('Nomor penawaran')}<input name="number" maxlength="50" required value="${escapeHtml(quote?.number || `QTN-${record.id}`)}" ${disabled}></label>
@@ -325,6 +376,8 @@ function renderDetail(record) {
         <label class="wide">${copy('Catatan penawaran')}<textarea name="note" maxlength="600" rows="2" ${disabled}>${escapeHtml(quote?.note)}</textarea></label>
         ${record.outcome ? '' : `<div class="field-actions wide"><button class="button button-secondary" name="mode" value="draft">${copy('Simpan draf')}</button><button class="button button-primary" name="mode" value="sent">${quote?.sentAt ? copy('Perbarui penawaran terkirim') : copy('Tandai terkirim')}</button></div>`}</form>
         ${quote?.sentAt && !record.outcome ? `<p class="subtle additional">${copy('Tombol menandai status di demo. Pengiriman penawaran dilakukan di luar demo.')}</p>` : ''}
+        ${revisions.length ? `<details class="additional"><summary>${copy('Riwayat revisi penawaran')}</summary>
+          <ul class="pilot-history">${revisions.map((revision) => `<li><strong>${escapeHtml(revision.number)}</strong> · ${rupiah.format(revision.amount)} · ${copy(revision.sentAt ? 'Penawaran dikirim' : 'Draf penawaran')}${revision.note ? `<small>${escapeHtml(revision.note)}</small>` : ''}</li>`).join('')}</ul></details>` : ''}
       </section>
       <section class="detail-section"><h3>${copy('Tindak lanjut')}</h3>
         ${!quote?.sentAt ? `<p class="subtle">${copy('Jadwal tersedia setelah penawaran ditandai terkirim.')}</p>` : `
@@ -378,12 +431,26 @@ function submitRequest(form, data) {
   content.focus();
 }
 
-function updateRecord(form, data, submitter) {
-  const record = records.find((entry) => entry.id === activeId);
+function updateRecord(form, data, submitter, id) {
+  if (id !== activeId) return;
+  const record = records.find((entry) => entry.id === id);
   if (!record || record.outcome || !requireText(form, data)) return;
   let event;
   let details;
   switch (form.id) {
+    case 'stock-form': {
+      const stock = nextStock(record, records, submitter?.value, localDay());
+      if (stock === undefined) {
+        save(copy('Stok berubah. Periksa ketersediaan terbaru.'));
+        renderDetail(record);
+        detail.querySelector('[data-close]').focus();
+        return;
+      }
+      record.stock = stock;
+      event = !stock ? 'stockCleared' : stock.kind === 'reserved' ? 'reserved' : 'procurement';
+      details = stock;
+      break;
+    }
     case 'owner-form':
       record.owner = data.owner;
       event = 'assigned';
@@ -391,7 +458,12 @@ function updateRecord(form, data, submitter) {
       break;
     case 'quote-form': {
       const sent = submitter?.value === 'sent';
-      record.quote = { number: data.number, amount: Number(data.amount), note: data.note, sentAt: sent ? new Date().toISOString() : null };
+      const prior = record.quote;
+      const amount = Number(data.amount);
+      const changed = prior && (prior.number !== data.number || prior.amount !== amount || prior.note !== data.note);
+      if (changed) (record.quoteRevisions ??= []).unshift(prior);
+      if (prior && !changed && Boolean(prior.sentAt) === sent) return;
+      record.quote = { number: data.number, amount, note: data.note, sentAt: sent ? new Date().toISOString() : null };
       event = sent ? 'sent' : 'draft';
       details = { number: data.number };
       break;
@@ -409,6 +481,10 @@ function updateRecord(form, data, submitter) {
       break;
     case 'outcome-form':
       record.outcome = data.outcome;
+      if (record.outcome === 'lost' && record.stock) {
+        record.stock = null;
+        log(record, 'stockCleared');
+      }
       event = 'decision';
       details = { outcome: data.outcome };
       break;
@@ -422,7 +498,7 @@ function updateRecord(form, data, submitter) {
   const updatedBody = detail.querySelector('.detail-body');
   updatedBody.scrollTop = scroll;
   const updatedForm = detail.querySelector(`#${form.id}`);
-  (updatedForm?.querySelector('input:not(:disabled), select:not(:disabled)') ?? detail.querySelector('[data-close]')).focus({ preventScroll: true });
+  (updatedForm?.querySelector('input:not(:disabled), select:not(:disabled), button:not(:disabled)') ?? detail.querySelector('[data-close]')).focus({ preventScroll: true });
 }
 
 function updateCount() {
@@ -447,15 +523,36 @@ content.addEventListener('click', (event) => {
   const button = event.target.closest('[data-open]');
   if (button) openRecord(Number(button.dataset.open), button);
   if (event.target.closest('[data-reset-form]')) renderView({ focus: true });
+  const sample = event.target.closest('[data-pilot]');
+  if (sample) {
+    const part = pilotParts.find((item) => item.sku === sample.dataset.pilot);
+    const form = content.querySelector('#request-form');
+    const data = { customer: 'Raka Demo', company: 'PT Sentra Baja Logam', email: 'raka@example.test',
+      type: part.type, capacity: part.capacity, serial: part.model, quantity: 1, part: part.sku };
+    for (const [name, value] of Object.entries(data)) {
+      const field = form.elements.namedItem(name);
+      field.value = value;
+      field.setCustomValidity('');
+    }
+    content.querySelector('#pilot-feedback').textContent = copy('Formulir terisi. Tinjau data contoh, lalu kirim permintaan.');
+  }
 });
 content.addEventListener('submit', (event) => {
   if (event.target.id !== 'request-form') return;
   event.preventDefault();
-  submitRequest(event.target, values(event.target));
+  const form = event.target;
+  const data = values(form);
+  mutate(() => {
+    if (form.isConnected) submitRequest(form, data);
+  });
 });
 detail.addEventListener('submit', (event) => {
   event.preventDefault();
-  updateRecord(event.target, values(event.target), event.submitter);
+  const form = event.target;
+  const data = values(form);
+  const submitter = event.submitter;
+  const id = activeId;
+  mutate(() => updateRecord(form, data, submitter, id));
 });
 detail.addEventListener('click', (event) => {
   if (event.target === detail || event.target.closest('[data-close]')) detail.close();
@@ -483,6 +580,16 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && document.body.classList.contains('menu-open')) { setMenu(false); menu.focus(); }
 });
 window.addEventListener('hashchange', () => renderView({ focus: true }));
+window.addEventListener('storage', (event) => {
+  if (event.key !== storageKey || !event.newValue) return;
+  try {
+    const latest = JSON.parse(event.newValue);
+    if (!Array.isArray(latest)) return;
+    records = latest;
+    updateCount();
+    if (view !== 'formulir' && !detail.open) renderWorkspace();
+  } catch { /* Ignore unusable demo data. */ }
+});
 document.addEventListener('invalid', ({ target: field }) => {
   const validity = field.validity;
   if (validity.customError) return;
