@@ -1,4 +1,4 @@
-import { copyFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { renderPages } from './render-pages.mjs';
 import { localizePage } from './localize-pages.mjs';
 
@@ -8,10 +8,6 @@ const files = [
   'contact-config.js',
   'language-switch.js',
   'language-switch.css',
-  'demo/demo.css',
-  'demo/demo.js',
-  'demo/demo-copy.js',
-  'demo/pilot.mjs',
   'assets/industrial-hero.jpg',
   'assets/material-handling.jpg',
   'assets/water-technology.jpg',
@@ -19,12 +15,15 @@ const files = [
 const output = process.env.STATIC_OUTPUT_DIR || 'dist';
 if (!['dist', 'public'].includes(output)) throw new Error('Invalid static output directory');
 
-await Promise.all(['assets', 'demo', 'en/demo'].map((directory) => mkdir(
+// Retire old demo files when rebuilding an existing output directory.
+await Promise.all(['demo', 'en/demo'].map((directory) => rm(
+  new URL(`${output}/${directory}/`, import.meta.url), { recursive: true, force: true },
+)));
+await Promise.all(['assets', 'en'].map((directory) => mkdir(
   new URL(`${output}/${directory}/`, import.meta.url), { recursive: true },
 )));
 const home = await readFile(new URL('index.html', import.meta.url), 'utf8');
-const demo = await readFile(new URL('demo/index.html', import.meta.url), 'utf8');
-const pages = [['index.html', home], ...renderPages(home), ['demo/index.html', demo]];
+const pages = [['index.html', home], ...renderPages(home)];
 // Preserve the old Wix page addresses when this build is hosted at the domain root.
 // Relative targets also work when the site is hosted under a GitHub Pages subpath.
 const legacyPaths = {

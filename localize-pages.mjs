@@ -23,9 +23,8 @@ function translateMarkup(html) {
 }
 
 export function localizePage(html, path, lang) {
-  const demo = path === 'demo/index.html';
   const englishPage = lang === 'en';
-  const alternate = englishPage ? `${demo ? '../../' : '../'}${path}` : `${demo ? '../' : ''}en/${path}`;
+  const alternate = englishPage ? `../${path}` : `en/${path}`;
   const current = englishPage ? 'EN' : 'ID';
   const other = englishPage ? 'ID' : 'EN';
   const currentLabel = englishPage ? 'English' : 'Bahasa Indonesia';
@@ -35,12 +34,9 @@ export function localizePage(html, path, lang) {
   const switcher = `<div class="language-switch" role="group" aria-label="${englishPage ? 'Page language' : 'Bahasa halaman'}">${englishPage ? otherOption + currentOption : currentOption + otherOption}</div>`;
 
   if (englishPage) {
-    html = translateMarkup(html).replace('<html lang="id">', '<html lang="en">');
-    html = demo
-      ? html.replace(/\b(src|href)="\.\.\/(assets\/|language-switch\.(?:js|css))/g, '$1="../../$2')
-        .replace(/\b(src|href)="(demo(?:-copy)?\.(?:js|css))/g, '$1="../../demo/$2')
-      : html.replace(/\b(src|href)="(assets\/|styles\.css|site\.js|contact-config\.js|language-switch\.(?:js|css))/g, '$1="../$2')
-        .replace('subject=Konsultasi%20Proyek%20Dwijaya%20Selaras', 'subject=Dwijaya%20Selaras%20project%20inquiry');
+    html = translateMarkup(html).replace('<html lang="id">', '<html lang="en">')
+      .replace(/\b(src|href)="(assets\/|styles\.css|site\.js|contact-config\.js|language-switch\.(?:js|css))/g, '$1="../$2')
+      .replace('subject=Konsultasi%20Proyek%20Dwijaya%20Selaras', 'subject=Dwijaya%20Selaras%20project%20inquiry');
   }
 
   return html.replace('<!-- language-switch -->', () => switcher)

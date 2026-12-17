@@ -52,10 +52,10 @@ function renderClients(groups) {
     <ul class="client-grid">${group.names.map((name) => `<li><img src="assets/official/water-client-${++logoIndex}.png" alt="" loading="lazy"><span>${escapeHtml(name)}</span></li>`).join('')}</ul></section>`).join('');
 }
 
-function renderDemo() {
-  return `<section class="demo-callout" aria-labelledby="parts-demo-title">
-    <div><h2 id="parts-demo-title">Permintaan suku cadang</h2><p id="parts-demo-note">Kirim kebutuhan suku cadang kepada tim sales kami.</p></div>
-    <a class="button button-primary" href="https://dwijaya-selaras.workspace-984389.chatgpt.site/sales/rfq.html" target="_blank" rel="noopener noreferrer" aria-describedby="parts-demo-note">Kirim permintaan suku cadang</a>
+function renderPartsInquiry() {
+  return `<section class="parts-inquiry" aria-labelledby="parts-inquiry-title">
+    <div><h2 id="parts-inquiry-title">Permintaan suku cadang</h2><p id="parts-inquiry-note">Kirim kebutuhan suku cadang kepada tim sales kami.</p></div>
+    <a class="button button-primary" href="https://dwijaya-selaras.workspace-984389.chatgpt.site/sales/rfq.html" target="_blank" rel="noopener noreferrer" aria-describedby="parts-inquiry-note">Kirim permintaan suku cadang</a>
   </section>`;
 }
 
@@ -100,7 +100,7 @@ function renderPage(page) {
     </section>
     <div class="shell page-content">
       ${page.intro ? `<p class="page-intro">${escapeHtml(page.intro)}</p>` : ''}
-      ${page.demo ? renderDemo() : ''}
+      ${page.partsInquiry ? renderPartsInquiry() : ''}
       ${page.documents ? renderDocuments(page.documents) : ''}
       ${page.features ? renderFeatures(page.features) : ''}
       ${page.photos ? renderPhotos(page.photos) : ''}

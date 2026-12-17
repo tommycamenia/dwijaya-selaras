@@ -86,7 +86,7 @@ const pages = [
   {
     ...overview('Suku Cadang Hyundai Hoist', 'suku-cadang', 'Suku cadang asli untuk perawatan Hyundai Electric Wire Rope Hoist dan Electric Chain Hoist.'),
     parent: material, intro: 'Cocokkan tipe, kapasitas, dan nomor seri pada pelat identitas unit sebelum mencari komponen.',
-    demo: true,
+    partsInquiry: true,
     documents: { id: 'katalog-suku-cadang', title: 'Katalog berdasarkan kapasitas', items: spareParts },
     related: ['hyundai-hoist', 'katalog-hoist'],
   },
