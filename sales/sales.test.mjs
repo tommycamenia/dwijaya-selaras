@@ -32,13 +32,15 @@ test('workspace migration preserves existing contact and archive records', () =>
 
 test('public request is stored; only the owner can read or update it', async () => {
   const db = database();
-  const response = await handleSalesRequest(request('/api/sales/requests', { method: 'POST', headers: { origin: 'https://tommycamenia.github.io', 'content-type': 'application/json' }, body: JSON.stringify(input) }), db, null);
+  const response = await handleSalesRequest(request('/api/sales/requests', { method: 'POST', headers: { origin: 'https://tommycamenia.github.io', 'content-type': 'application/json' }, body: JSON.stringify({ ...input, topic: 'landscape' }) }), db, null);
   assert.equal(response.status, 201);
   const { id } = await response.json();
   assert.equal((await handleSalesRequest(request('/api/sales/requests'), db, null)).status, 403);
   assert.equal((await handleSalesRequest(request('/api/sales/requests'), db, { id: 'other', email: 'other@example.com' })).status, 403);
   const list = await handleSalesRequest(request('/api/sales/requests'), db, owner);
-  assert.equal((await list.json()).requests[0].id, id);
+  const [stored] = (await list.json()).requests;
+  assert.equal(stored.id, id);
+  assert.equal(stored.topic, 'landscape');
   const update = (origin, identity) => handleSalesRequest(request(`/api/sales/requests/${id}`, { method: 'PATCH', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ status: 'processing', assignee: 'Tommy', follow_up: 'Uji' }) }), db, identity);
   assert.equal((await update('https://evil.example', owner)).status, 403);
   assert.equal((await update(base, null)).status, 403);

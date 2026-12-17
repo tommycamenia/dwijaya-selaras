@@ -31,13 +31,13 @@ function renderDocuments({ id = 'dokumen', title, items }) {
   </section>`;
 }
 
-function renderPhotos({ title, type, items }) {
+function renderPhotos({ id, title, type, items }) {
   if (type === 'product') {
     return `<section class="content-section"><h2>${escapeHtml(title)}</h2><div class="topic-grid">${items.map((item) => `
       <article class="topic-card product-card"><img src="${item.src}" alt="" loading="lazy"><div><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p></div></article>`).join('')}</div></section>`;
   }
 
-  return `<section class="content-section"><h2>${escapeHtml(title)}</h2><div class="gallery-grid">${items.map((item) => `
+  return `<section class="content-section"${id ? ` id="${escapeHtml(id)}"` : ''}><h2>${escapeHtml(title)}</h2><div class="gallery-grid">${items.map((item) => `
     <figure class="gallery-card"><a href="${item.src}" data-gallery-photo="${escapeHtml(item.title)}" aria-label="Perbesar foto ${escapeHtml(item.title)}">
       <img src="${item.src}" alt="" loading="lazy"></a><figcaption>${escapeHtml(item.title)}</figcaption></figure>`).join('')}</div>
     <dialog class="photo-dialog" id="photo-dialog" aria-labelledby="photo-title">
@@ -73,12 +73,12 @@ function renderContact() {
       </address>
       <a class="button whatsapp" data-whatsapp hidden target="_blank" rel="noopener noreferrer">Chat WhatsApp</a>
     </div>
-    <form class="topic-card contact-form" data-contact-form hidden>
+    <form class="topic-card contact-form" id="formulir" data-contact-form hidden>
       <h2>Kirim permintaan</h2><p>Permintaan Anda akan masuk ke dashboard sales untuk ditindaklanjuti.</p>
       <label>Nama<input name="name" autocomplete="name" maxlength="80" required></label>
       <label>Email<input type="email" name="email" autocomplete="email" maxlength="120" required></label>
       <label>Telepon<input type="tel" name="phone" autocomplete="tel" maxlength="40"></label>
-      <label>Topik<select name="topic"><option value="material-handling">Material Handling</option><option value="water-technology">Water Technology</option><option value="general">Informasi umum</option></select></label>
+      <label>Topik<select name="topic"><option value="material-handling">Material Handling</option><option value="water-technology">Water Technology</option><option value="landscape">Landscape</option><option value="general">Informasi umum</option></select></label>
       <label>Pesan<textarea name="message" rows="4" maxlength="4000" required></textarea></label>
       <button type="submit" class="button button-primary">Kirim permintaan</button><p data-contact-status role="status" aria-live="polite"></p>
     </form>
@@ -107,6 +107,7 @@ function renderPage(page) {
       ${page.clients ? renderClients(page.clients) : ''}
       ${page.contact ? renderContact() : ''}
       ${page.related ? renderRelated(page) : ''}
+      ${page.action ? `<a class="button button-primary" href="${escapeHtml(page.action.href)}">${escapeHtml(page.action.title)}</a>` : ''}
     </div>`;
 }
 

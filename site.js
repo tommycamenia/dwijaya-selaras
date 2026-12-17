@@ -98,6 +98,13 @@ if (photoDialog) {
 
 const contactForm = document.querySelector('[data-contact-form]');
 if (contactForm) {
+  const requestedTopic = new URLSearchParams(location.search).get('topic');
+  const topic = contactForm.elements.topic;
+  const matchingOption = [...topic.options].find((option) => option.value === requestedTopic);
+  if (matchingOption) {
+    matchingOption.defaultSelected = true;
+    topic.value = matchingOption.value;
+  }
   contactForm.hidden = false;
   contactForm.addEventListener('submit', async (event) => {
     event.preventDefault();

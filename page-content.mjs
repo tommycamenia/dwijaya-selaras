@@ -140,14 +140,33 @@ const pages = [
   },
   waterGallery,
   {
-    ...overview('Tentang PT Dwijaya Selaras', 'tentang-kami', 'Perusahaan perdagangan dan jasa kontraktor untuk Material Handling dan Water Technology sejak 1995.'),
+    ...overview('Landscape', 'landscape', 'Pembangunan dan pemeliharaan lanskap untuk kawasan residensial, komersial, dan fasilitas publik.'),
+    image: { src: 'assets/official/landscape-hero.jpg', alt: 'Jalur pejalan kaki di taman Sky House Alam Sutera' },
+    intro: 'Sejak 2019, Divisi Landscape PT Dwijaya Selaras telah mengerjakan proyek taman dan ruang terbuka hijau dengan cakupan total lebih dari 25 hektare. Portofolio kami mencakup Sky House BSD+, Sky House Alam Sutera+, Lavon, serta pengerjaan jalur joging dan papan penanda di Shilla at Sawangan.',
+    features: { title: 'Layanan Landscape', items: [
+      feature('Softscape', 'Desain dan penanaman pohon, rumput, tanaman penutup tanah, dan taman vertikal.'),
+      feature('Hardscape', 'Pengerjaan jalur pejalan kaki, paving, pergola, dinding penahan, elemen dekoratif, kolam renang, dan fasilitas luar ruang.'),
+      feature('Pemeliharaan lanskap', 'Perawatan rutin, penanaman ulang, pemangkasan, dan revitalisasi taman.'),
+    ] },
+    photos: { id: 'proyek', title: 'Proyek Landscape pilihan', items: [
+      photo('Sky House BSD+ Tahap 1', 'landscape-sky-house-bsd.jpg'),
+      photo('Lavon Demozone', 'landscape-lavon-demozone.jpg'),
+      photo('Sky House Alam Sutera+ Tahap 1', 'landscape-sky-house-alam-sutera-1.jpg'),
+      photo('Sky House Alam Sutera+ Tahap 2', 'landscape-sky-house-alam-sutera-2.jpg'),
+      photo('Lavon 2', 'landscape-lavon-2.jpg'),
+      photo('Lavon 3', 'landscape-lavon-3.jpg'),
+    ] },
+    action: { title: 'Konsultasikan proyek Landscape', href: 'kontak.html?topic=landscape#formulir' },
+  },
+  {
+    ...overview('Tentang PT Dwijaya Selaras', 'tentang-kami', 'Perusahaan perdagangan dan jasa kontraktor sejak 1995, dengan divisi Material Handling, Water Technology, dan Landscape.'),
     intro: 'PT Dwijaya Selaras mendukung proyek industri melalui pengadaan peralatan, instalasi, dan layanan purnajual. Sejak 2008, kami menjadi distributor resmi Hyundai Hoist di Indonesia.',
     features: { title: 'Dukungan untuk proyek Anda', items: [
       feature('Pengadaan', 'Pemilihan dan penyediaan peralatan sesuai spesifikasi proyek.'),
       feature('Pelaksanaan proyek', 'Koordinasi fabrikasi, pengiriman, dan pemasangan sesuai lingkup pekerjaan.'),
       feature('Layanan purnajual', 'Dukungan teknis, servis, dan pengadaan suku cadang.'),
     ] },
-    related: ['material-handling', 'water-technology', 'kontak'],
+    related: ['material-handling', 'water-technology', 'landscape', 'kontak'],
   },
   {
     ...overview('Hubungi Kami', 'kontak', 'Diskusikan kebutuhan peralatan, servis, atau proyek dengan tim PT Dwijaya Selaras.'),

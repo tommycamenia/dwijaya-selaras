@@ -1,6 +1,6 @@
 // Server-side validation for the public enquiry endpoint. Never trust form-side validation.
 const limits = { name: 100, email: 254, phone: 40, topic: 40, message: 4000 };
-const topics = new Set(['material-handling', 'water-technology', 'general']);
+const topics = new Set(['material-handling', 'water-technology', 'landscape', 'general']);
 export function validateRequest(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'invalid_request' };
   const data = {};
