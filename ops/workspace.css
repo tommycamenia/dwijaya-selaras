@@ -1,0 +1,35 @@
+:root{font:16px/1.5 system-ui,sans-serif;color:#18283b;background:#f4f7f8;--ink:#18283b;--muted:#526477;--line:#d7e0e6;--brand:#15554c;}
+*{box-sizing:border-box}
+body{margin:0}
+[hidden]{display:none!important}
+.shell{width:min(76rem,100% - 2rem);margin-inline:auto}
+.top{background:#14283b;color:white}
+.top-inner,.section-head{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+.top-inner{min-height:3.8rem}
+.top a{color:inherit}
+main{padding-block:1.75rem 4rem}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(2rem,5vw,3.2rem);letter-spacing:-.035em}
+h2{font-size:1.5rem} h3{font-size:1.05rem}
+p{color:var(--muted);margin-block:.35rem .8rem}
+#notice:empty{display:none}
+#notice:not(:empty){padding:.65rem .9rem;background:#e5efed;border-radius:.35rem}
+nav{display:flex;flex-wrap:wrap;gap:.45rem;margin:1.25rem 0}
+a{color:var(--brand)}
+nav a{background:white;border:1px solid var(--line);border-radius:.4rem;padding:.4rem .7rem}
+section{padding:clamp(.9rem,3vw,1.4rem);margin:1rem 0;background:white;border:1px solid var(--line);border-radius:.65rem}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.65rem}
+.metric,.record{border:1px solid var(--line);border-radius:.45rem;padding:.8rem}
+.metric{background:#eff6f4}
+.metric strong{display:block;font-size:1.35rem;color:var(--brand);overflow-wrap:anywhere}
+.record{margin-top:.65rem;overflow-wrap:anywhere}
+.record p{margin-bottom:.3rem}
+details{margin-top:.55rem} summary{color:var(--brand);cursor:pointer;font-weight:600}
+form{display:flex;flex-wrap:wrap;align-items:end;gap:.55rem;margin:.7rem 0}
+label{display:grid;gap:.2rem;font-size:.875rem;color:var(--muted);min-width:0}
+input,select,button,.button{font:inherit;min-height:2.5rem;border:1px solid #96aab7;border-radius:.35rem;padding:.38rem .58rem;max-width:100%}
+input,select{background:white;color:var(--ink);width:100%}
+button,.button{color:white;background:var(--brand);border-color:var(--brand);cursor:pointer;text-decoration:none;display:inline-block}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid #b86716;outline-offset:2px}
+.skip{position:absolute;left:-100vw}.skip:focus{left:1rem;background:white;padding:.5rem;z-index:1}

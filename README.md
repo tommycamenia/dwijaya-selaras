@@ -38,3 +38,14 @@ Dashboard mencatat PIC, status, penawaran, jadwal dan hasil tindak lanjut, keput
 
 Situs GPT dibangun sebagai Worker: jalankan `node scripts/prepare-sales-public.mjs`, lalu `node scripts/run-framework.mjs build`. Konfigurasi database tercantum di `.openai/hosting.json`, dan migrasi berada di `drizzle/`. Untuk GitHub Pages, `node build.mjs` tetap menghasilkan situs statis di `dist/`. Alamat asal untuk pengiriman formulir dibatasi di `sales/http.mjs`; perbarui daftar sebelum memakai domain baru.
 
+## Ruang kerja Material Handling
+
+Buka **Dashboard Sales → Buka ruang kerja Material Handling** pada hosting GPT Sites. API internal memakai akses owner yang sama dengan Dashboard Sales. Migrasi `0003_material_handling.sql` menambahkan data operasional pada binding D1 yang sudah ada.
+
+1. Daftarkan SKU dan pemasok. Catat barang masuk dengan referensi gudang.
+2. Di Dashboard Sales, tandai penawaran RFQ suku cadang sebagai terkirim dan diterima pelanggan. Buat pesanan untuk SKU yang sesuai dari ruang kerja Material Handling.
+3. Reservasi stok. Buat PO untuk kekurangan barang, catat setiap penerimaan, lalu reservasi dan kirim barang yang tersedia.
+4. Terbitkan tagihan setelah seluruh barang dikirim. Catat pembayaran dan lihat sisa piutang serta laporan bulanan.
+
+Versi awal mencakup satu gudang dan satu SKU per RFQ. Laporan pimpinan menggunakan periode WIB untuk pesanan, tagihan, dan pembayaran. Stok serta piutang menunjukkan posisi terkini. Jalankan `node --test sales/sales.test.mjs ops/workspace.test.mjs` untuk menguji alur dengan SQLite lokal.
+
