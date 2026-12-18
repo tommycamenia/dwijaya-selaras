@@ -19,6 +19,13 @@ const fields = {
   ship: { quantity, reference: v => text(v, 80) },
   invoice: { reference: v => text(v, 80), date },
   payment: { amount: money, reference: v => text(v, 80) },
+  project_open: { reference: v => text(v, 80), title: v => text(v, 120), lead: v => text(v, 100), date },
+  project_progress: { progress: v => Number.isInteger(v) && v >= 0 && v <= 100, note: v => text(v, 500) },
+  service_open: {
+    reference: v => text(v, 80), type: v => ['installation', 'commissioning', 'maintenance', 'repair', 'warranty'].includes(v),
+    equipment: v => text(v, 120), technician: v => text(v, 100), date, issue: v => text(v, 500),
+  },
+  service_update: { status: v => ['in_progress', 'resolved'].includes(v), note: v => text(v, 500) },
 };
 
 function parseAction(input) {
@@ -38,7 +45,7 @@ function parseAction(input) {
   return { id, kind, target, payload: JSON.stringify(data) };
 }
 
-const businessErrors = /mh_(item_missing|quote_required|cannot_reserve|cannot_ship|cannot_release|cannot_purchase|supplier_missing|cannot_receive|shipment_required|cannot_pay|duplicate)/;
+const businessErrors = /mh_(item_missing|quote_required|cannot_reserve|cannot_ship|cannot_release|cannot_purchase|supplier_missing|cannot_receive|shipment_required|cannot_pay|duplicate|project_order_required|invalid_progress|project_work_pending|project_missing|service_closed|project_incomplete)/;
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
 });
@@ -56,12 +63,13 @@ export function materialHandlingPage(identity, markup) {
 
 async function applyAction(db, actor, action, now) {
   const { id, kind, target, payload } = action;
+  const table = kind.startsWith('project_') || kind.startsWith('service_') ? 'mh_project_actions' : 'mh_actions';
   try {
     const result = await db.prepare(
-      'INSERT INTO mh_actions(id,actor,kind,target,payload,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',
+      `INSERT INTO ${table}(id,actor,kind,target,payload,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`,
     ).bind(id, actor, kind, target, payload, now).run();
     if (result.meta.changes) return json({ id }, 201);
-    const [original] = (await db.prepare('SELECT actor,kind,target,payload FROM mh_actions WHERE id=?').bind(id).all()).results;
+    const [original] = (await db.prepare(`SELECT actor,kind,target,payload FROM ${table} WHERE id=?`).bind(id).all()).results;
     return original && original.actor === actor && original.kind === kind && original.target === target && original.payload === payload
       ? json({ id }) : json({ error: 'mh_duplicate' }, 409);
   } catch (error) {
@@ -81,14 +89,26 @@ async function workspace(db, month, today, permission) {
       AND NOT EXISTS (SELECT 1 FROM mh_orders o WHERE o.id=r.id) ORDER BY r.created_at DESC LIMIT 100`),
     items: db.prepare('SELECT * FROM mh_items ORDER BY sku'),
     suppliers: db.prepare('SELECT * FROM mh_suppliers ORDER BY name'),
-    orders: db.prepare(`SELECT o.*, coalesce((SELECT sum(p.quantity-p.received) FROM mh_purchases p WHERE p.order_id=o.id),0) inbound
-      FROM mh_orders o WHERE NOT EXISTS (SELECT 1 FROM mh_invoices i WHERE i.id=o.id)
+    orders: db.prepare(`SELECT o.*,j.progress project_progress, coalesce((SELECT sum(p.quantity-p.received) FROM mh_purchases p WHERE p.order_id=o.id),0) inbound
+      FROM mh_orders o LEFT JOIN mh_projects j ON j.id=o.id WHERE NOT EXISTS (SELECT 1 FROM mh_invoices i WHERE i.id=o.id)
       ORDER BY o.created_at DESC LIMIT 100`),
     purchases: db.prepare(`SELECT p.*, o.sku, s.name supplier FROM mh_purchases p
       JOIN mh_orders o ON o.id=p.order_id JOIN mh_suppliers s ON s.id=p.supplier_id
       ORDER BY (p.received<p.quantity) DESC,p.created_at DESC LIMIT 100`),
     invoices: db.prepare(`SELECT i.*,o.customer FROM mh_invoices i JOIN mh_orders o ON o.id=i.id
       ORDER BY (i.paid<i.amount) DESC,i.created_at DESC LIMIT 100`),
+    projectCandidates: db.prepare(`SELECT o.id,o.quote_number,o.customer FROM mh_orders o
+      WHERE NOT EXISTS (SELECT 1 FROM mh_projects j WHERE j.id=o.id) ORDER BY o.created_at DESC LIMIT 100`),
+    projects: db.prepare(`SELECT j.*,o.customer,o.quote_number,o.sku,o.quantity,o.shipped,i.id IS NOT NULL AS billed
+      FROM mh_projects j JOIN mh_orders o ON o.id=j.id LEFT JOIN mh_invoices i ON i.id=o.id
+      ORDER BY (j.progress<100) DESC,j.updated_at DESC LIMIT 100`),
+    services: db.prepare(`SELECT s.*,j.reference project_reference,j.title project_title
+      FROM mh_service_jobs s JOIN mh_projects j ON j.id=s.project_id
+      ORDER BY (s.status<>'resolved') DESC,s.scheduled_on,s.updated_at DESC LIMIT 200`),
+    projectActivity: db.prepare(`SELECT a.kind,a.payload,a.created_at,a.actor,
+      coalesce(j.reference,s.reference) reference FROM mh_project_actions a
+      LEFT JOIN mh_projects j ON j.id=a.target LEFT JOIN mh_service_jobs s ON s.id=a.target
+      ORDER BY a.created_at DESC,a.rowid DESC LIMIT 50`),
     activity: db.prepare('SELECT kind,target,payload,created_at,actor FROM mh_actions ORDER BY created_at DESC,rowid DESC LIMIT 50'),
     report: db.prepare(`SELECT
       (SELECT coalesce(sum(amount),0) FROM mh_orders WHERE strftime('%Y-%m',created_at,'+7 hours')=?1) orders,
@@ -98,7 +118,14 @@ async function workspace(db, month, today, permission) {
       (SELECT coalesce(sum(amount-paid),0) FROM mh_invoices WHERE due_on<?2) overdue,
       (SELECT count(*) FROM mh_items WHERE on_hand-reserved<=minimum) low_stock,
       (SELECT count(*) FROM mh_purchases WHERE received<quantity) open_purchases,
-      (SELECT count(*) FROM mh_orders WHERE shipped<quantity) open_orders`).bind(month, today),
+      (SELECT count(*) FROM mh_orders WHERE shipped<quantity) open_orders,
+      (SELECT total(quantity*unit_cost) FROM mh_purchases WHERE strftime('%Y-%m',created_at,'+7 hours')=?1) po_value,
+      (SELECT total(json_extract(a.payload,'$.quantity')*p.unit_cost) FROM mh_actions a
+        JOIN mh_purchases p ON p.id=a.target WHERE a.kind='receive' AND strftime('%Y-%m',a.created_at,'+7 hours')=?1) received_po_value,
+      (SELECT count(*) FROM mh_projects WHERE progress<100) open_projects,
+      (SELECT count(*) FROM mh_projects WHERE progress<100 AND due_on<?2) late_projects,
+      (SELECT count(*) FROM mh_projects WHERE progress=100 AND strftime('%Y-%m',updated_at,'+7 hours')=?1) completed_projects,
+      (SELECT count(*) FROM mh_service_jobs WHERE status<>'resolved') open_services`).bind(month, today),
   };
   const visible = Object.entries(queries).filter(([key]) => permission.owner || permission.views.includes(key));
   const results = await db.batch(visible.map(([, query]) => query));

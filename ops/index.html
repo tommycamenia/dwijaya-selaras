@@ -23,17 +23,23 @@
     <div id="workspace" hidden>
       <nav aria-label="Modul Material Handling">
         <a href="#laporan">Laporan</a><a href="#penawaran">Penawaran</a><a href="#pesanan">Pesanan</a>
-        <a href="#stok">Stok</a><a href="#pembelian">Pembelian</a><a href="#tagihan">Tagihan</a><a href="#aktivitas">Aktivitas</a>
+        <a href="#stok">Stok</a><a href="#pembelian">Pembelian</a><a href="#proyek">Proyek</a><a href="#servis">Servis</a>
+        <a href="#tagihan">Tagihan</a><a href="#aktivitas">Aktivitas</a>
       </nav>
       <section id="laporan" aria-labelledby="report-title">
         <div class="section-head"><h2 id="report-title">Laporan pimpinan</h2><label for="month">Periode <input id="month" type="month"></label></div>
-        <p>Nilai pesanan, tagihan, dan pembayaran mengikuti periode terpilih. Stok dan piutang menunjukkan posisi saat ini.</p>
+        <p>Nilai pesanan, tagihan, penerimaan pembayaran, PO, dan penerimaan barang mengikuti periode terpilih (WIB). Piutang, stok, proyek, dan servis terbuka menunjukkan posisi saat ini. Nilai PO bukan pembayaran ke pemasok.</p>
         <div id="metrics" class="metrics"></div>
       </section>
       <section id="penawaran"><h2>Permintaan dan penawaran</h2><p>Catat penawaran terkirim dan keputusan pelanggan di <a href="/sales/dashboard.html">Dashboard Sales</a>. Pilih SKU di bawah untuk mengonversi penawaran yang diterima.</p><div id="requests"></div></section>
       <section id="pesanan"><h2>Pesanan pelanggan</h2><div id="orders"></div></section>
       <section id="stok"><h2>Stok gudang</h2><div id="item-form"></div><div id="items"></div></section>
       <section id="pembelian"><h2>Pembelian dan penerimaan</h2><div id="supplier-form"></div><div id="purchases"></div></section>
+      <section id="proyek"><h2>Proyek Material Handling</h2><div id="project-form"></div><div id="projects"></div></section>
+      <section id="servis">
+        <h2>Servis peralatan</h2><div id="service-form"></div><div id="services"></div>
+        <div id="project-history" hidden><h3>Riwayat Proyek &amp; Servis</h3><div id="project-activity"></div></div>
+      </section>
       <section id="tagihan"><h2>Tagihan dan pembayaran</h2><div id="invoices"></div></section>
       <section id="aktivitas"><h2>Aktivitas terakhir</h2><div id="activity"></div></section>
     </div>

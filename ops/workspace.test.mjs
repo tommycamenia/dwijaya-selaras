@@ -12,7 +12,8 @@ const timestamp = '2026-12-31T18:05:00.000Z';
 function fixture(t) {
   const sqlite = new DatabaseSync(':memory:', { enableForeignKeyConstraints: true });
   t.after(() => sqlite.close());
-  for (const file of ['0000_sales_requests', '0001_archived_requests', '0002_sales_workspace', '0003_material_handling']) {
+  for (const file of ['0000_sales_requests', '0001_archived_requests', '0002_sales_workspace', '0003_material_handling',
+    '0004_staff_accounts', '0006_division_admin', '0008_mh_projects_service']) {
     const sql = readFileSync(new URL('../drizzle/' + file + '.sql', import.meta.url), 'utf8');
     for (const statement of sql.split('--> statement-breakpoint')) sqlite.exec(statement);
   }
@@ -61,6 +62,18 @@ test('RFQ yang disetujui mengalir ke penjualan, pembelian, stok, penagihan, dan 
   await send('stock_in', 'LS-01', receipt, { status: 409 });
   await send('order', id, { sku: 'LS-01' });
   await send('order', id, { sku: 'LS-01' }, { status: 409 });
+  const projectRole = { id: 'technician', kind: 'staff', assignments: [{ role: 'project-service', division: 'material-handling' }] };
+  const otherDivision = { ...projectRole, assignments: [{ role: 'project-service', division: 'water-technology' }] };
+  const project = { reference: 'PROY-1', title: 'Instalasi limit switch', lead: 'Teknisi Uji', date: '2027-01-06' };
+  await send('project_open', id, project, { identity: otherDivision, status: 403 });
+  await send('project_open', id, project, { identity: projectRole });
+  await send('project_open', id, project, { status: 409 });
+  await send('project_progress', id, { progress: 40, note: 'Persiapan selesai' }, { identity: projectRole });
+  await send('project_progress', id, { progress: 30, note: 'Mundur' }, { status: 409 });
+  const job = await send('service_open', id, { reference: 'SRV-1', type: 'installation',
+    equipment: 'Hoist S-01', technician: 'Teknisi Uji', date: '2027-01-05', issue: 'Instalasi limit switch' }, { identity: projectRole });
+  await send('service_update', job.id, { status: 'in_progress', note: 'Pekerjaan dimulai' }, { identity: projectRole });
+  await send('project_progress', id, { progress: 100, note: 'Tutup sebelum kirim' }, { status: 409 });
   const reservations = await Promise.all([
     send('reserve', id, { quantity: 2 }, { status: [201, 409] }),
     send('reserve', id, { quantity: 2 }, { status: [201, 409] }),
@@ -77,6 +90,12 @@ test('RFQ yang disetujui mengalir ke penjualan, pembelian, stok, penagihan, dan 
   await send('invoice', id, { reference: 'INV-1', date: '2027-01-30' }, { status: 409 });
   await send('ship', id, { quantity: 1, reference: 'SJ-1' });
   await send('ship', id, { quantity: 3, reference: 'SJ-2' });
+  await send('invoice', id, { reference: 'INV-1', date: '2027-01-30' }, { status: 409 });
+  await send('project_progress', id, { progress: 100, note: 'Tutup sebelum instalasi selesai' }, { status: 409 });
+  await send('service_update', job.id, { status: 'resolved', note: 'Pengujian selesai' }, { identity: projectRole });
+  await send('service_update', job.id, { status: 'in_progress', note: 'Ubah tiket selesai' }, { status: 409 });
+  const closeProject = await send('project_progress', id, { progress: 100, note: 'BAST-01' }, { identity: projectRole });
+  await send('project_progress', id, { progress: 100, note: 'BAST-01' }, { identity: projectRole, id: closeProject.id, status: 200 });
   await send('invoice', id, { reference: 'INV-1', date: '2027-01-30' });
   const payment = await send('payment', id, { amount: 150000, reference: 'PAY-1' });
   await send('payment', id, { amount: 150000, reference: 'PAY-1' }, { id: payment.id, status: 200 });
@@ -85,7 +104,16 @@ test('RFQ yang disetujui mengalir ke penjualan, pembelian, stok, penagihan, dan 
   const data = await (await get()).json();
   assert.equal(data.month, '2027-01');
   assert.deepEqual(data.report, { orders: 400000, billed: 400000, collected: 150000,
-    receivables: 250000, overdue: 0, low_stock: 1, open_purchases: 0, open_orders: 0 });
+    receivables: 250000, overdue: 0, low_stock: 1, open_purchases: 0, open_orders: 0,
+    po_value: 100000, received_po_value: 100000, open_projects: 0, late_projects: 0, completed_projects: 1, open_services: 0 });
+  assert.equal(data.projects[0].progress, 100);
+  assert.equal(data.projects[0].billed, 1);
+  assert.equal(data.services[0].status, 'resolved');
+  assert.equal(data.projectActivity.filter(entry => entry.kind === 'project_progress').length, 2);
+  const limited = await (await get('', projectRole)).json();
+  assert.equal(limited.report, undefined);
+  assert.equal(limited.invoices, undefined);
+  assert.equal(limited.projects[0].quote_number, 'QT-1');
   assert.equal(data.items[0].on_hand, 0);
   assert.equal(data.items[0].reserved, 0);
   assert.equal(data.purchases[0].received, 2);
@@ -95,7 +123,14 @@ test('RFQ yang disetujui mengalir ke penjualan, pembelian, stok, penagihan, dan 
   assert.equal(data.activity.filter(entry => entry.kind === 'payment').length, 1);
   const previous = await (await get('?month=2026-12')).json();
   assert.equal(previous.report.billed, 0);
+  assert.equal(previous.report.received_po_value, 0);
   assert.equal(previous.report.receivables, 250000);
+  await send('payment', id, { amount: 250000, reference: 'PAY-2' }, { id: closeProject.id, status: 409 });
+  await send('payment', id, { amount: 250000, reference: 'PAY-2' });
+  const paid = await (await get()).json();
+  assert.equal(paid.report.receivables, 0);
+  assert.equal(paid.report.collected, 400000);
+  assert.equal(paid.invoices[0].paid, 400000);
 });
 
 test('akses dan validasi workspace diterapkan dari sisi server', async t => {

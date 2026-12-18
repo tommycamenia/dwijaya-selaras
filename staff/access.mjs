@@ -1,4 +1,4 @@
-export const roles = ['sales', 'warehouse', 'purchasing', 'finance', 'manager', 'division-admin'];
+export const roles = ['sales', 'warehouse', 'purchasing', 'finance', 'manager', 'division-admin', 'project-service'];
 export const divisions = ['material-handling', 'water-technology', 'landscape'];
 
 export const hasAdminAccess = identity => identity?.kind === 'super-admin';
@@ -15,11 +15,15 @@ export function salesDivisions(identity) {
 }
 
 const operations = {
-  sales: { views: ['requests', 'orders', 'items'], actions: ['order'] },
+  sales: { views: ['requests', 'orders', 'items', 'projects', 'projectCandidates'], actions: ['order', 'project_open'] },
   warehouse: { views: ['orders', 'items', 'purchases'], actions: ['item', 'stock_in', 'reserve', 'release', 'receive', 'ship'] },
   purchasing: { views: ['orders', 'items', 'suppliers', 'purchases'], actions: ['supplier', 'purchase'] },
-  finance: { views: ['orders', 'invoices', 'report'], actions: ['invoice', 'payment'] },
-  manager: { views: ['report'], actions: [] },
+  finance: { views: ['orders', 'invoices', 'report', 'projects'], actions: ['invoice', 'payment'] },
+  manager: { views: ['report', 'projects', 'services'], actions: [] },
+  'project-service': {
+    views: ['orders', 'projects', 'projectCandidates', 'services', 'projectActivity'],
+    actions: ['project_open', 'project_progress', 'service_open', 'service_update'],
+  },
 };
 
 export function materialPermissions(identity) {

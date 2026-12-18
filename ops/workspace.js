@@ -7,6 +7,7 @@ const labels = {
   item: 'Tambah barang', supplier: 'Tambah pemasok', stock_in: 'Catat barang masuk',
   order: 'Buat pesanan', reserve: 'Reservasi stok', release: 'Lepas reservasi', purchase: 'Buat PO',
   receive: 'Terima barang PO', ship: 'Catat pengiriman', invoice: 'Terbitkan tagihan', payment: 'Catat pembayaran',
+  project_open: 'Buat proyek', project_progress: 'Catat progres', service_open: 'Buat tiket servis', service_update: 'Perbarui servis',
 };
 const errors = {
   forbidden: 'Akun ini tidak diizinkan melakukan tindakan tersebut.',
@@ -18,6 +19,12 @@ const errors = {
   mh_supplier_missing: 'Pemasok belum terdaftar.', mh_cannot_receive: 'Jumlah melebihi sisa barang pada PO.',
   mh_shipment_required: 'Semua barang harus dikirim sebelum tagihan dibuat.',
   mh_cannot_pay: 'Jumlah pembayaran melebihi sisa tagihan.', mh_duplicate: 'Nomor referensi atau transaksi sudah tercatat.',
+  mh_project_order_required: 'Pilih pesanan yang sudah tercatat.',
+  mh_invalid_progress: 'Progres tidak boleh berkurang atau diubah setelah proyek selesai.',
+  mh_project_work_pending: 'Selesaikan pengiriman dan tiket instalasi atau commissioning sebelum menutup proyek.',
+  mh_project_missing: 'Proyek belum tersedia.',
+  mh_service_closed: 'Tiket servis sudah selesai atau tidak ditemukan.',
+  mh_project_incomplete: 'Selesaikan proyek sebelum menerbitkan tagihan.',
   invalid_fields: 'Periksa kolom yang diisi.',
 };
 
@@ -46,6 +53,11 @@ const reference = label => control('reference', label, 'text', { maxlength: 80 }
 const date = label => control('date', label, 'date');
 const money = (name, label, max = 999999999999) => control(name, label, 'number', { min: 1, max, step: 1 });
 const pick = (name, label, options) => ({ name, label, options });
+const serviceTypes = {
+  installation: 'Instalasi', commissioning: 'Commissioning', maintenance: 'Pemeliharaan', repair: 'Perbaikan', warranty: 'Garansi',
+};
+const serviceStates = { open: 'Terbuka', in_progress: 'Dikerjakan', resolved: 'Selesai' };
+const description = (name, label, max) => control(name, label, 'text', { maxlength: max });
 
 function actionForm(kind, target, inputs) {
   const details = element('details');
@@ -71,8 +83,10 @@ function actionForm(kind, target, inputs) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(form));
     for (const field of inputs) if (field.type === 'number') data[field.name] = Number(data[field.name]);
-    const actualTarget = target ?? (kind === 'item' ? data.sku.trim().toUpperCase() : '');
+    const actualTarget = target ?? (kind === 'item' ? data.sku.trim().toUpperCase() : data.order_id ?? data.project_id ?? '');
     if (kind === 'item') delete data.sku;
+    delete data.order_id;
+    delete data.project_id;
     const signature = JSON.stringify([kind, actualTarget, data]);
     if (lastAttempt?.signature !== signature) lastAttempt = { signature, id: crypto.randomUUID() };
     button.disabled = true;
@@ -105,7 +119,7 @@ function render(data) {
     ? actionForm(kind, target, fields) : null;
   for (const [section, field] of Object.entries({
     laporan: 'report', penawaran: 'requests', pesanan: 'orders', stok: 'items',
-    pembelian: 'purchases', tagihan: 'invoices', aktivitas: 'activity',
+    pembelian: 'purchases', proyek: 'projects', servis: 'services', tagihan: 'invoices', aktivitas: 'activity',
   })) {
     $(section).hidden = !Object.hasOwn(data, field);
     document.querySelector(`#workspace nav a[href="#${section}"]`).hidden = $(section).hidden;
@@ -116,6 +130,9 @@ function render(data) {
     ['Pembayaran diterima', rupiah.format(report.collected)], ['Piutang terbuka', rupiah.format(report.receivables)],
     ['Piutang lewat jatuh tempo', rupiah.format(report.overdue)], ['SKU di batas minimum', report.low_stock],
     ['Pesanan belum selesai dikirim', report.open_orders], ['PO belum lengkap', report.open_purchases],
+    ['Nilai PO terbit', rupiah.format(report.po_value)], ['Nilai barang PO diterima', rupiah.format(report.received_po_value)],
+    ['Proyek terbuka', report.open_projects], ['Proyek terlambat', report.late_projects],
+    ['Proyek selesai pada periode', report.completed_projects], ['Tiket servis terbuka', report.open_services],
   ] : [];
   $('metrics').replaceChildren(...metrics.map(([name, value]) => {
     const metric = element('div', name, { class: 'metric' });
@@ -154,7 +171,9 @@ function render(data) {
       ]),
       row.reserved > 0 && action('ship', row.id, [quantity(Math.min(row.reserved, 100000)), reference('Nomor surat jalan')]),
       row.reserved > 0 && action('release', row.id, [quantity(Math.min(row.reserved, 100000)), reference('Alasan pelepasan')]),
-      done && action('invoice', row.id, [reference('Nomor tagihan'), date('Jatuh tempo')]));
+      done && (row.project_progress == null || row.project_progress === 100)
+        && action('invoice', row.id, [reference('Nomor tagihan'), date('Jatuh tempo')]),
+      done && row.project_progress != null && row.project_progress < 100 && element('p', 'Penagihan menunggu penyelesaian proyek.'));
   });
   renderList('items', items, row => card(row.sku + ' · ' + row.name,
     'Fisik ' + row.on_hand + ' · Reservasi ' + row.reserved + ' · Tersedia ' + (row.on_hand - row.reserved) + ' · Minimum ' + row.minimum,
@@ -166,6 +185,38 @@ function render(data) {
   renderList('invoices', data.invoices ?? [], row => card(row.reference + ' · ' + row.customer,
     'Tagihan ' + rupiah.format(row.amount) + ' · Terbayar ' + rupiah.format(row.paid) + ' · Jatuh tempo ' + row.due_on,
     row.paid < row.amount && action('payment', row.id, [money('amount', 'Jumlah dibayar', row.amount - row.paid), reference('Referensi pembayaran')])));
+  const { projects = [], projectCandidates = [], services = [], projectActivity } = data;
+  $('project-form').replaceChildren(projectCandidates.length ? action('project_open', null, [
+    pick('order_id', 'Pesanan', projectCandidates.map(row => [row.id, row.quote_number + ' · ' + row.customer])),
+    reference('Nomor proyek'), description('title', 'Nama proyek', 120), description('lead', 'PIC proyek', 100), date('Target selesai'),
+  ]) ?? '' : '');
+  renderList('projects', projects, row => card(row.reference + ' · ' + row.title,
+    [row.customer, row.quote_number, row.sku, 'PIC ' + row.lead, 'Target ' + row.due_on, 'Progres ' + row.progress + '%',
+      'Dikirim ' + row.shipped + '/' + row.quantity, row.billed ? 'Tagihan terbit' : 'Belum ditagih', row.note].filter(Boolean).join(' · '),
+    row.progress < 100 && action('project_progress', row.id, [
+      control('progress', 'Progres (%)', 'number', { min: row.progress, max: 100, step: 1, value: row.progress }),
+      description('note', 'Catatan pekerjaan atau referensi berita acara', 500),
+    ])));
+  $('service-form').replaceChildren(projects.length ? action('service_open', null, [
+    pick('project_id', 'Proyek', projects.map(row => [row.id, row.reference + ' · ' + row.title])),
+    reference('Nomor tiket'), pick('type', 'Jenis servis', Object.entries(serviceTypes)),
+    description('equipment', 'Unit atau nomor seri', 120), description('technician', 'Teknisi', 100),
+    date('Jadwal'), description('issue', 'Keluhan atau lingkup pekerjaan', 500),
+  ]) ?? '' : '');
+  renderList('services', services, row => card(row.reference + ' · ' + serviceTypes[row.service_type],
+    [row.project_reference, row.equipment, row.technician, row.scheduled_on, serviceStates[row.status], row.issue, row.note]
+      .filter(Boolean).join(' · '),
+    row.status !== 'resolved' && action('service_update', row.id, [
+      pick('status', 'Status', [['in_progress', 'Dikerjakan'], ['resolved', 'Selesai']]),
+      description('note', 'Catatan pekerjaan atau penyelesaian', 500),
+    ])));
+  $('project-history').hidden = !projectActivity;
+  renderList('project-activity', projectActivity ?? [], row => {
+    const info = JSON.parse(row.payload);
+    return card(labels[row.kind], [info.reference || row.reference, info.note || info.issue,
+      info.progress == null ? '' : info.progress + '%', serviceStates[info.status],
+      displayDate.format(new Date(row.created_at))].filter(Boolean).join(' · '));
+  });
   renderList('activity', data.activity ?? [], row => {
     const info = JSON.parse(row.payload);
     return card(labels[row.kind], [
