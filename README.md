@@ -32,7 +32,7 @@ Build menyediakan halaman pengalihan HTML untuk 15 alamat utama situs lama, misa
 
 ## Dashboard sales
 
-Formulir kontak dan formulir suku cadang (`/sales/rfq.html`) mengirim permintaan ke API GPT Site dan menampilkan nomor referensi setelah penyimpanan berhasil. Dashboard berada di `/sales/dashboard` pada GPT Site. Owner melihat semua divisi, sementara akses staf Sales mengikuti penugasan divisi. Data disimpan bersama dalam D1; halaman GitHub Pages memakai API GPT Site yang sama. Daftar menampilkan hingga 200 permintaan terbaru dan 20 aktivitas terbaru per permintaan. Nomor WhatsApp masih kosong sampai dikonfirmasi.
+Formulir kontak dan formulir suku cadang (`/sales/rfq.html`) mengirim permintaan ke API GPT Site dan menampilkan nomor referensi setelah penyimpanan berhasil. Dashboard berada di `/sales/dashboard` pada GPT Site. Super Admin melihat semua divisi, sementara akses staf Sales mengikuti penugasan divisi. Data disimpan bersama dalam D1; halaman GitHub Pages memakai API GPT Site yang sama. Daftar menampilkan hingga 200 permintaan terbaru dan 20 aktivitas terbaru per permintaan. Nomor WhatsApp masih kosong sampai dikonfirmasi.
 
 Dashboard mencatat PIC, status, penawaran, jadwal dan hasil tindak lanjut, keputusan pelanggan, serta riwayat pembaruan. Status penawaran **ditandai terkirim** hanya mencatat status; penawaran harus dikirim kepada pelanggan melalui saluran lain. Tombol arsip mengeluarkan permintaan dari daftar aktif tanpa menghapus data dari database.
 
@@ -51,7 +51,7 @@ Versi awal mencakup satu gudang dan satu SKU per RFQ. Laporan pimpinan menggunak
 
 ## Portal staf dan Super Admin
 
-Portal berada di `/internal/staff`. Owner memakai tombol **Masuk sebagai owner dengan ChatGPT** untuk mengelola akun staf. Nama boleh sama, sedangkan email kerja perlu unik. Satu akun dapat memiliki beberapa penugasan role dan divisi. Password awal atau hasil reset berlaku 24 jam, minimal 15 karakter, dan wajib diganti sebelum staf membuka dashboard. Super Admin menyampaikan password sementara melalui saluran internal yang privat.
+Portal berada di `/internal/staff`. Super Admin mengelola akun staf melalui Portal Staf. Nama boleh sama, sedangkan email kerja perlu unik. Satu akun dapat memiliki beberapa penugasan role dan divisi. Password awal atau hasil reset berlaku 24 jam, minimal 15 karakter, dan wajib diganti sebelum staf membuka dashboard. Super Admin menyampaikan password sementara melalui saluran internal yang privat.
 
 Sales melihat permintaan untuk divisi yang ditugaskan. Material Handling membutuhkan penugasan pada divisi Material Handling. Role Sales dapat membuat pesanan. Gudang menangani stok, penerimaan, dan pengiriman. Pembelian mengelola pemasok dan PO. Keuangan menangani tagihan dan pembayaran. Pimpinan dapat membuka ringkasan laporan. Role operasional Water Technology dan Landscape tersedia sebagai penugasan untuk tahapan pengembangan berikutnya.
 
@@ -59,6 +59,6 @@ Migrasi `0004_staff_accounts.sql` menambahkan akun, penugasan, sesi, pembatasan 
 
 ### Login Super Admin dengan email kerja
 
-Owner mengaktifkan akun pertama dari Portal Staf dengan mengisi email kerja dan password minimal 15 karakter. Untuk masuk, pilih **Masuk sebagai Super Admin**, lalu isi email kerja dan password.
+Untuk masuk, pilih **Masuk sebagai Super Admin**, lalu isi email kerja dan password.
 
-Simpan delapan kode cadangan yang tampil setelah aktivasi. Jika lupa password, gunakan **Pulihkan akun Super Admin** dengan email kerja, salah satu kode cadangan, dan password baru. Pemulihan mencabut sesi yang masih aktif serta mengganti semua kode cadangan.
+Simpan delapan kode cadangan dari aktivasi atau pemulihan terakhir. Jika lupa password, gunakan **Pulihkan akun Super Admin** dengan email kerja, salah satu kode cadangan, dan password baru. Pemulihan mencabut sesi yang masih aktif serta mengganti semua kode cadangan.

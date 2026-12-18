@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { digest, hashPassword, newToken, one, passwordValid, permitLogin, readToken,
   sessionCookie, verifyPassword } from './auth.mjs';
-import { isOwner } from './access.mjs';
 
 const sessionAge = 4 * 60 * 60;
 const emailValue = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -22,23 +21,6 @@ function recoveryCode(value) {
 function recoverySet() {
   const raw = Array.from({ length: 8 }, () => randomBytes(12).toString('hex'));
   return { codes: raw.map(code => code.match(/.{6}/g).join('-')), hashes: JSON.stringify(raw.map(digest)) };
-}
-
-export async function canConfigureAdmin(db, identity) {
-  return isOwner(identity) && !(await one(db.prepare('SELECT id FROM super_admin WHERE id=1')));
-}
-
-async function activate(db, email, password, now) {
-  const hash = await hashPassword(password);
-  const { codes, hashes } = recoverySet();
-  const [created] = await db.batch([
-    db.prepare(`INSERT INTO super_admin(id,email,password_hash,authenticator,recovery_hashes,last_step)
-      VALUES (1,?,?,'',?,-1) ON CONFLICT(id) DO NOTHING`).bind(email, hash, hashes),
-    db.prepare(`INSERT INTO super_admin_audit(id,event,created_at)
-      SELECT ?,'super_admin.activated',? FROM super_admin WHERE id=1 AND password_hash=?`)
-      .bind(crypto.randomUUID(), now, hash),
-  ]);
-  return created.meta.changes ? reply({ ok: true, codes }, 201) : error('forbidden', 403);
 }
 
 async function login(db, request, admin, password, now) {
@@ -74,15 +56,13 @@ async function recover(db, admin, input, now) {
   return updated.meta.changes ? reply({ ok: true, codes }) : invalid();
 }
 
-export async function handleAdminAction(db, request, input, identity, now) {
+export async function handleAdminAction(db, request, input, now) {
   const { action, password } = input;
-  if (!['admin-setup', 'admin-login', 'admin-recover'].includes(action)) return error('invalid_fields', 400);
-  if (action === 'admin-setup' && !(await canConfigureAdmin(db, identity))) return error('forbidden', 403);
+  if (action !== 'admin-login' && action !== 'admin-recover') return error('invalid_fields', 400);
   const email = emailValue(input.email);
   if (!validEmail(email)) return invalid();
   if (!passwordValid(password)) return action === 'admin-login' ? invalid() : error('invalid_admin_password', 400);
   if (!(await permitLogin(db, request, 'admin:' + email, now))) return error('too_many_attempts', 429);
-  if (action === 'admin-setup') return activate(db, email, password, now);
   const admin = await account(db, email);
   return action === 'admin-login' ? login(db, request, admin, password, now) : recover(db, admin, input, now);
 }

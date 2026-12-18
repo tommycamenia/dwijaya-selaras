@@ -1,6 +1,5 @@
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
-import { isOwner } from './access.mjs';
 
 export const cookieName = '__Host-dwijaya-staff';
 export const sessionLifetime = 8 * 60 * 60;
@@ -62,11 +61,6 @@ export async function permitLogin(db, request, email, now) {
   return device.results[0].attempts <= 60 && account.results[0].attempts <= 10;
 }
 
-export function siteOwner(request) {
-  const identity = { id: request.headers.get('oai-authenticated-user-id'), email: request.headers.get('oai-authenticated-user-email') };
-  return isOwner(identity) ? identity : null;
-}
-
 export async function staffIdentity(request, db, now = seconds()) {
   const token = readToken(request);
   if (!token) return null;
@@ -83,7 +77,7 @@ export async function staffIdentity(request, db, now = seconds()) {
 
 export async function dashboardIdentity(request, db) {
   const token = readToken(request);
-  if (!token) return siteOwner(request);
+  if (!token) return null;
   const admin = await one(db.prepare(`SELECT a.email FROM super_admin_sessions s JOIN super_admin a
     ON a.id=1 AND a.generation=s.generation WHERE s.token_hash=? AND s.expires_at>?`).bind(digest(token), seconds()));
   if (admin) return { id: 'super-admin', email: admin.email, kind: 'super-admin' };

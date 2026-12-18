@@ -129,7 +129,6 @@ async function load() {
   $('no-dashboard').hidden = user.sales || user.materialHandling;
   if (user.superAdmin) {
     $('admin').hidden = false;
-    $('admin-setup').hidden = !user.adminSetup;
     await loadAccounts();
   }
 }
@@ -148,35 +147,24 @@ function bindForm(form, send) {
 }
 const onForm = (id, send) => bindForm($(id), send);
 
-let completedMode;
-
-function bindAdminPasswordForm(id, action) {
-  onForm(id, async (data, form) => {
-    const { confirmation, ...fields } = data;
-    if (fields.password !== confirmation) throw new Error('Konfirmasi password belum sama.');
-    const result = await request(action, fields);
-    form.reset();
-    completedMode = action;
-    for (const id of ['signin', 'admin', 'workspaces']) $(id).hidden = true;
-    $('admin-recovery-codes').replaceChildren(...result.codes.map(code => {
-      const item = node('li');
-      item.append(node('code', code));
-      return item;
-    }));
-    $('admin-backup').hidden = false;
-    $('admin-backup-title').scrollIntoView({ block: 'start' });
-  });
-}
-
-bindAdminPasswordForm('admin-activate', 'admin-setup');
-bindAdminPasswordForm('admin-recover', 'admin-recover');
+onForm('admin-recover', async ({ confirmation, ...fields }, form) => {
+  if (fields.password !== confirmation) throw new Error('Konfirmasi password belum sama.');
+  const result = await request('admin-recover', fields);
+  form.reset();
+  $('signin').hidden = true;
+  $('admin-recovery-codes').replaceChildren(...result.codes.map(code => {
+    const item = node('li');
+    item.append(node('code', code));
+    return item;
+  }));
+  $('admin-backup').hidden = false;
+  $('admin-backup-title').scrollIntoView({ block: 'start' });
+});
 onForm('admin-login', async data => { await request('admin-login', data); location.reload(); });
 $('admin-backup-done').addEventListener('click', () => {
   $('admin-backup').hidden = true;
   $('admin-recovery-codes').replaceChildren();
-  load().then(() => notice(completedMode === 'admin-setup'
-    ? 'Login Super Admin sudah aktif. Pilih Keluar, lalu masuk sebagai Super Admin dengan email kerja dan password.'
-    : 'Password sudah diganti dan sesi sebelumnya dicabut. Masuk sebagai Super Admin dengan password baru.'))
+  load().then(() => notice('Password sudah diganti dan sesi sebelumnya dicabut. Masuk sebagai Super Admin dengan password baru.'))
     .catch(error => notice(error.message));
 });
 

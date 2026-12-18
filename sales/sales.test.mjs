@@ -18,7 +18,7 @@ function database() {
   }; } };
 }
 const base = 'https://dwijaya-selaras.workspace-984389.chatgpt.site';
-const owner = { id: 'owner', email: 'tommy@camenia.com' };
+const owner = { id: 'super-admin', kind: 'super-admin', email: 'admin@example.test' };
 const input = { name: 'Uji', email: 'test@example.com', phone: '', topic: 'general', message: 'Permintaan uji' };
 const request = (path, init = {}) => new Request(base + path, init);
 
@@ -33,7 +33,7 @@ test('workspace migration preserves existing contact and archive records', () =>
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM archived_requests').get().count, 1);
 });
 
-test('public request is stored; only the owner can read or update it', async () => {
+test('public requests are stored and a Super Admin can read and update them', async () => {
   const db = database();
   const response = await handleSalesRequest(request('/api/sales/requests', { method: 'POST', headers: { origin: 'https://tommycamenia.github.io', 'content-type': 'application/json' }, body: JSON.stringify({ ...input, topic: 'landscape' }) }), db, null);
   assert.equal(response.status, 201);

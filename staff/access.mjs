@@ -1,11 +1,7 @@
 export const roles = ['sales', 'warehouse', 'purchasing', 'finance', 'manager'];
 export const divisions = ['material-handling', 'water-technology', 'landscape'];
 
-export function isOwner(identity) {
-  return Boolean(identity?.id && !identity.kind && identity.email?.toLowerCase() === 'tommy@camenia.com');
-}
-
-export const hasAdminAccess = identity => isOwner(identity) || identity?.kind === 'super-admin';
+export const hasAdminAccess = identity => identity?.kind === 'super-admin';
 
 export function canSell(identity) {
   return hasAdminAccess(identity) || salesDivisions(identity).length > 0;

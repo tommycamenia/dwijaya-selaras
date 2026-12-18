@@ -1,5 +1,5 @@
-import { divisions, isOwner, hasAdminAccess, roles, canSell, materialPermissions } from './access.mjs';
-import { canConfigureAdmin, handleAdminAction } from './admin.mjs';
+import { divisions, hasAdminAccess, roles, canSell, materialPermissions } from './access.mjs';
+import { handleAdminAction } from './admin.mjs';
 import { dashboardIdentity, digest, endStaffSession, hashPassword, newToken, one, passwordValid, permitLogin, readToken,
   seconds, sessionCookie, sessionLifetime, staffIdentity, temporaryLifetime, verifyPassword } from './auth.mjs';
 
@@ -21,7 +21,7 @@ const audit = (db, actor, id, event, now) =>
     .bind(crypto.randomUUID(), actor.id, id, event, now);
 const metadata = identity => ({
   name: identity.fullName, email: identity.email, mustChange: Boolean(identity.mustChange),
-  assignments: identity.assignments ?? [], owner: isOwner(identity), superAdmin: hasAdminAccess(identity),
+  assignments: identity.assignments ?? [], superAdmin: hasAdminAccess(identity),
   sales: canSell(identity), materialHandling: Boolean(materialPermissions(identity)),
 });
 
@@ -29,8 +29,7 @@ async function createStaff(db, actor, input, now) {
   const name = nameValue(input.name);
   const email = normalizeEmail(input.email);
   const { password, assignments } = input;
-  if (!name || !emailValid(email) || isOwner({ id: 'reserved', email }) ||
-      !passwordValid(password) || !validAssignments(assignments)) return failure('invalid_fields', 400);
+  if (!name || !emailValid(email) || !passwordValid(password) || !validAssignments(assignments)) return failure('invalid_fields', 400);
 
   const id = crypto.randomUUID();
   const hash = await hashPassword(password);
@@ -149,9 +148,7 @@ export async function handleStaff(request, db, now = seconds()) {
   if (request.method === 'GET') {
     const identity = await dashboardIdentity(request, db);
     if (!identity) return failure('forbidden', 403);
-    if (url.searchParams.get('view') !== 'accounts') {
-      return json({ ...metadata(identity), adminSetup: await canConfigureAdmin(db, identity) });
-    }
+    if (url.searchParams.get('view') !== 'accounts') return json(metadata(identity));
     if (!hasAdminAccess(identity)) return failure('forbidden', 403);
     const staff = await db.prepare(`SELECT u.id,u.name,u.email,u.active,u.must_change,u.temporary_until,
       (SELECT json_group_array(json_object('role',role,'division',division)) FROM staff_assignments a WHERE a.staff_id=u.id) assignments
@@ -169,8 +166,7 @@ export async function handleStaff(request, db, now = seconds()) {
     return json({ ok: true }, 200, { 'set-cookie': await endStaffSession(request, db) });
   }
   if (typeof input.action === 'string' && input.action.startsWith('admin-')) {
-    const identity = input.action === 'admin-setup' ? await dashboardIdentity(request, db) : null;
-    return handleAdminAction(db, request, input, identity, now);
+    return handleAdminAction(db, request, input, now);
   }
   const actor = await dashboardIdentity(request, db);
   if (!hasAdminAccess(actor)) return failure('forbidden', 403);

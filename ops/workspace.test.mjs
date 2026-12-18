@@ -6,7 +6,7 @@ import { handleMaterialHandling, materialHandlingPage } from './http.mjs';
 import { createRequest, updateRequest } from '../sales/service.mjs';
 
 const base = 'https://dwijaya-selaras.workspace-984389.chatgpt.site';
-const owner = { id: 'owner', email: 'tommy@camenia.com' };
+const owner = { id: 'super-admin', kind: 'super-admin', email: 'admin@example.test' };
 const timestamp = '2026-12-31T18:05:00.000Z';
 
 function fixture(t) {

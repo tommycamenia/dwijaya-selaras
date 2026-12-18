@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import { dashboardIdentity, seconds } from './auth.mjs';
+import { dashboardIdentity, digest, hashPassword, seconds } from './auth.mjs';
 import { handleStaff } from './http.mjs';
 import { handleMaterialHandling } from '../ops/http.mjs';
 import { createRequest, listRequests, updateRequest, archiveRequest } from '../sales/service.mjs';
 
 const base = 'https://staff.example.test';
-const ownerHeaders = { 'oai-authenticated-user-id': 'owner-test', 'oai-authenticated-user-email': 'tommy@camenia.com' };
+const legacyOwnerHeaders = { 'oai-authenticated-user-id': 'owner-test', 'oai-authenticated-user-email': 'tommy@camenia.com' };
 const temporary = 'Sementara-lokal-15!';
 const replacement = 'Rahasia-pengganti-26!';
 
@@ -40,10 +40,24 @@ function dbFixture(t) {
   };
 }
 
-test('owner activates password-only Super Admin with backup recovery, throttling, and logout', async t => {
+const adminEmail = 'admin@example.test';
+const adminPassword = 'Admin-fixture-first!';
+const initialCodes = ['111111-222222-333333-444444', 'aaaaaa-bbbbbb-cccccc-dddddd'];
+const session = response => ({ cookie: response.headers.get('set-cookie').split(';')[0] });
+
+async function seedAdmin(db) {
+  await db.prepare(`INSERT INTO super_admin(id,email,password_hash,authenticator,recovery_hashes,last_step)
+    VALUES (1,?,?,'legacy-encrypted-value',?,42)`)
+    .bind(adminEmail, await hashPassword(adminPassword),
+      JSON.stringify(initialCodes.map(code => digest(code.replaceAll('-', ''))))).run();
+}
+
+test('ChatGPT identity is denied and existing Super Admin can log in, recover, and log out', async t => {
   const db = dbFixture(t);
-  const email = 'admin@example.test';
-  const password = 'Admin-fixture-first!';
+  await seedAdmin(db);
+  const email = adminEmail;
+  const password = adminPassword;
+  const codes = initialCodes;
   const nextPassword = 'Admin-fixture-next!';
   let now = seconds();
   const send = (action, data, headers = {}) => handleStaff(new Request(base + '/api/staff', {
@@ -51,34 +65,20 @@ test('owner activates password-only Super Admin with backup recovery, throttling
     body: JSON.stringify({ action, ...data }),
   }), db, now);
   const get = (view, headers = {}) => handleStaff(new Request(base + '/api/staff' + view, { headers }), db, now);
-  const cookie = response => ({ cookie: response.headers.get('set-cookie').split(';')[0] });
 
-  assert.equal((await send('admin-setup', { email, password })).status, 403);
-  assert.equal((await send('admin-setup', { email, password }, { ...ownerHeaders, origin: 'https://other.example' })).status, 403);
-  assert.equal((await send('create', { name: 'Uji Staf', email: 'staff@example.test', password: temporary,
-    assignments: [{ role: 'sales', division: 'material-handling' }] }, ownerHeaders)).status, 201);
-  const staff = cookie(await send('login', { email: 'staff@example.test', password: temporary }));
-  assert.equal((await send('admin-setup', { email, password }, { ...ownerHeaders, ...staff })).status, 403);
-  assert.equal((await get('?view=accounts', staff)).status, 403);
-  assert.equal((await (await get('', ownerHeaders)).json()).adminSetup, true);
-  assert.equal((await send('admin-setup', { email, password: 'short' }, ownerHeaders)).status, 400);
-
-  const setup = await send('admin-setup', { email, password }, ownerHeaders);
-  assert.equal(setup.status, 201, await setup.clone().text());
-  const { codes } = await setup.json();
-  assert.equal(codes.length, 8);
-  assert.equal((await send('admin-setup', { email, password }, ownerHeaders)).status, 403);
-  assert.equal((await (await get('', ownerHeaders)).json()).adminSetup, false);
-  await db.prepare("UPDATE super_admin SET authenticator='legacy-encrypted-value',last_step=42 WHERE id=1").run();
+  assert.equal((await get('', legacyOwnerHeaders)).status, 403);
+  assert.equal((await get('?view=accounts', legacyOwnerHeaders)).status, 403);
+  assert.equal((await send('create', { name: 'Ditolak' }, legacyOwnerHeaders)).status, 403);
+  assert.equal((await send('admin-setup', { email, password }, legacyOwnerHeaders)).status, 400);
+  assert.equal(await dashboardIdentity(new Request(base, { headers: legacyOwnerHeaders }), db), null);
   assert.equal((await send('login', { email, password })).status, 401);
   assert.equal((await send('admin-login', { email, password: nextPassword })).status, 401);
   const signedIn = await send('admin-login', { email: email.toUpperCase(), password });
   assert.equal(signedIn.status, 200, await signedIn.clone().text());
   assert.match(signedIn.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Lax/);
-  const admin = cookie(signedIn);
+  const admin = session(signedIn);
   const permissions = await (await get('', admin)).json();
   assert.equal(permissions.superAdmin, true);
-  assert.equal(permissions.owner, false);
   assert.equal(permissions.sales, true);
   assert.equal(permissions.materialHandling, true);
   assert.equal((await get('?view=accounts', admin)).status, 200);
@@ -97,12 +97,12 @@ test('owner activates password-only Super Admin with backup recovery, throttling
   assert.equal((await send('admin-login', { email, password })).status, 401);
 
   now += 900;
-  const afterRecovery = cookie(await send('admin-login', { email, password: nextPassword }));
+  const afterRecovery = session(await send('admin-login', { email, password: nextPassword }));
   assert.equal((await get('?view=accounts', afterRecovery)).status, 200);
   const logout = await send('logout', {}, afterRecovery);
   assert.match(logout.headers.get('set-cookie'), /Max-Age=0/);
   assert.equal((await get('?view=accounts', afterRecovery)).status, 403);
-  assert.equal((await db.prepare('SELECT event FROM super_admin_audit').all()).results.length, 2);
+  assert.equal((await db.prepare('SELECT event FROM super_admin_audit').all()).results.length, 1);
 
   for (let i = 0; i < 9; i++) {
     assert.equal((await send('admin-login', { email, password })).status, 401);
@@ -110,29 +110,30 @@ test('owner activates password-only Super Admin with backup recovery, throttling
   assert.equal((await send('admin-login', { email, password: nextPassword })).status, 429);
 });
 
-test('owner provisions staff and the same staff session enforces password change, role, and division', async t => {
+test('Super Admin provisions staff and the same staff session enforces password change, role, and division', async t => {
   const db = dbFixture(t);
+  await seedAdmin(db);
   const send = (body, headers = {}, origin = base) => handleStaff(new Request(base + '/api/staff', {
     method: 'POST', headers: { origin, 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body),
   }), db);
   const get = (query, headers = {}) => handleStaff(new Request(base + '/api/staff' + query, { headers }), db);
-  const ownerCreate = (email, assignments) => send({
+  const adminHeaders = session(await send({ action: 'admin-login', email: adminEmail, password: adminPassword }));
+  const adminCreate = (email, assignments) => send({
     action: 'create', name: 'Nama Sama', email, password: temporary, assignments,
-  }, ownerHeaders);
+  }, adminHeaders);
   const login = (email, password = temporary) => send({ action: 'login', email, password });
   const cookie = response => ({ cookie: response.headers.get('set-cookie').split(';')[0] });
   const mhSales = { role: 'sales', division: 'material-handling' };
   const waterSales = { role: 'sales', division: 'water-technology' };
   const waterWarehouse = { role: 'warehouse', division: 'water-technology' };
   assert.equal((await send({ action: 'create' })).status, 403);
-  assert.equal((await send({ action: 'create' }, ownerHeaders, 'https://other.example')).status, 403);
-  assert.equal((await ownerCreate('tommy@camenia.com', [mhSales])).status, 400);
-  const created = await ownerCreate('Sales1@example.test', [mhSales, waterWarehouse]);
+  assert.equal((await send({ action: 'create' }, adminHeaders, 'https://other.example')).status, 403);
+  const created = await adminCreate('Sales1@example.test', [mhSales, waterWarehouse]);
   assert.equal(created.status, 201, await created.clone().text());
   const { id } = await created.json();
-  assert.equal((await ownerCreate('sales1@example.test', [mhSales])).status, 409);
-  assert.equal((await ownerCreate('sales2@example.test', [waterSales])).status, 201);
+  assert.equal((await adminCreate('sales1@example.test', [mhSales])).status, 409);
+  assert.equal((await adminCreate('sales2@example.test', [waterSales])).status, 201);
 
   const first = await login('sales1@example.test');
   assert.equal(first.status, 200);
@@ -146,7 +147,7 @@ test('owner provisions staff and the same staff session enforces password change
   } : {}), db, await identity(headers));
   assert.deepEqual(await listRequests(db, await identity(before)), { error: 'forbidden' });
   assert.equal((await ops(before)).status, 403);
-  assert.equal((await get('?view=accounts', { ...before, ...ownerHeaders })).status, 403);
+  assert.equal((await get('?view=accounts', { ...before, ...legacyOwnerHeaders })).status, 403);
   assert.equal((await send({ action: 'change-password', currentPassword: temporary, password: temporary }, before)).status, 400);
   const changed = await send({ action: 'change-password', currentPassword: temporary, password: replacement }, before);
   assert.equal(changed.status, 200, await changed.clone().text());
@@ -178,19 +179,19 @@ test('owner provisions staff and the same staff session enforces password change
   assert.equal((await ops(cookie(secondChanged))).status, 403);
 
   assert.equal((await send({ action: 'edit', id, name: 'Nama Diperbaiki', active: true,
-    assignments: [{ role: 'warehouse', division: 'material-handling' }] }, ownerHeaders)).status, 200);
+    assignments: [{ role: 'warehouse', division: 'material-handling' }] }, adminHeaders)).status, 200);
   assert.equal((await identity(after)).id, id);
   assert.equal((await identity(after)).fullName, 'Nama Diperbaiki');
   assert.deepEqual(await listRequests(db, await identity(after)), { error: 'forbidden' });
   assert.equal((await ops(after, 'item')).status, 201);
-  assert.equal((await send({ action: 'reset', id, password: temporary }, ownerHeaders)).status, 200);
+  assert.equal((await send({ action: 'reset', id, password: temporary }, adminHeaders)).status, 200);
   assert.equal(await identity(after), null);
   const resetLogin = await login('sales1@example.test');
   assert.equal((await resetLogin.json()).mustChange, true);
   assert.equal((await send({ action: 'edit', id, name: 'Nama Diperbaiki', active: false,
-    assignments: [mhSales] }, ownerHeaders)).status, 200);
+    assignments: [mhSales] }, adminHeaders)).status, 200);
   assert.equal(await identity(cookie(resetLogin)), null);
-  const list = await (await get('?view=accounts', ownerHeaders)).json();
+  const list = await (await get('?view=accounts', adminHeaders)).json();
   assert.equal(list.accounts.length, 2);
   assert.equal(JSON.stringify(list).includes('password_hash'), false);
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM staff_audit').all()).results[0].n, 7);
