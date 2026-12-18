@@ -143,6 +143,9 @@ h2 { font-size: clamp(2.75rem, 6vw, 4.5rem); letter-spacing: -.025em; }
 .document-list a:hover { border-color: #a56a22; background: #fff9ed; }
 .document-list strong, .document-list small { display: block; }
 .document-list small { color: var(--muted); font-size: .86rem; }
+.document-list .document-with-photo { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; align-items: start; }
+.document-photo { grid-column: 1 / -1; width: 100%; height: auto; aspect-ratio: 12 / 7; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: .35rem; }
+.document-photo-caption { margin-top: .3rem; }
 .file-type { flex-shrink: 0; padding: .18rem .43rem; border: 1px solid #e5cfab; border-radius: .23rem; background: #fff4dd; color: #714500; font-size: .72rem; font-weight: 800; }
 .gallery-card { margin: 0; overflow: clip; background: #fff; border: 1px solid var(--line); border-radius: .52rem; }
 .gallery-card a { display: block; }

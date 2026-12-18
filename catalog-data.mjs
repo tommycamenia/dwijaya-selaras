@@ -1,7 +1,11 @@
 const pdfBase = 'https://www.dwijayaselaras.com/_files/ugd/3d5d68_';
 
 function documents(entries) {
-  return entries.map(([title, description, id]) => ({ title, description, href: `${pdfBase}${id}.pdf` }));
+  return entries.map(([title, description, id, photo]) => ({ title, description, href: `${pdfBase}${id}.pdf`, photo }));
+}
+
+function productPhoto(file, alt, caption) {
+  return { src: `assets/official/${file}.jpg`, alt, caption };
 }
 
 export const spareParts = documents([
@@ -17,12 +21,18 @@ export const spareParts = documents([
 ]);
 
 export const hoistCatalog = documents([
-  ["Chain Hoist", "Brosur produk", '6a97e62e1f74489abb737126848fd966'],
-  ["Suku cadang 3 & 5 ton", "Katalog komponen", 'd1189e5005534f4e88d2a482fe5ded13'],
-  ["Wire Rope Hoist", "Brosur produk", '059e1ad506244c548d68e3f1ebe4326d'],
-  ["Suku cadang 10 ton", "Katalog komponen", '2df0ccb19c054f39ac4cfafe8224fced'],
-  ["Geared Motor", "Brosur produk", '3eb516cc28e240a2b84988143aa4bca3'],
-  ["Suku cadang 15 ton", "Katalog komponen", 'b38c86c53c584df593b161a83affc2e3'],
+  ["Chain Hoist", "Brosur produk", '6a97e62e1f74489abb737126848fd966',
+    productPhoto('chain-hoist', 'Hyundai Electric Chain Hoist berwarna jingga dengan pengait dan kontrol gantung')],
+  ["Suku cadang 3 & 5 ton", "Katalog komponen", 'd1189e5005534f4e88d2a482fe5ded13',
+    productPhoto('hoist-catalog-reference-3t', 'Hyundai Wire Rope Hoist dengan pelat kapasitas 3.000 kg', 'Foto unit referensi 3 ton dari sampul katalog')],
+  ["Wire Rope Hoist", "Brosur produk", '059e1ad506244c548d68e3f1ebe4326d',
+    productPhoto('wire-rope-hoist', 'Hyundai Electric Wire Rope Hoist biru dengan blok pengait kuning')],
+  ["Suku cadang 10 ton", "Katalog komponen", '2df0ccb19c054f39ac4cfafe8224fced',
+    productPhoto('hoist-catalog-reference-10t', 'Hyundai Wire Rope Hoist dengan pelat kapasitas 10.000 kg', 'Foto unit referensi 10 ton dari sampul katalog')],
+  ["Geared Motor", "Brosur produk", '3eb516cc28e240a2b84988143aa4bca3',
+    productPhoto('geared-motor', 'Geared motor Hyundai berwarna biru dengan poros roda gigi')],
+  ["Suku cadang 15 ton", "Katalog komponen", 'b38c86c53c584df593b161a83affc2e3',
+    productPhoto('hoist-catalog-reference-15t', 'Hyundai Wire Rope Hoist dengan pelat kapasitas 15.000 kg', 'Foto unit referensi 15 ton dari sampul katalog')],
 ]);
 
 export const waterEquipment = documents([

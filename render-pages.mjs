@@ -23,9 +23,10 @@ function renderDocuments({ id = 'dokumen', title, items }) {
   return `<section class="content-section" id="${id}" aria-labelledby="${id}-title">
     <div class="document-heading"><h2 id="${id}-title">${escapeHtml(title)}</h2>
       <label class="search-docs" data-catalog-search hidden>Cari katalog <input type="search" placeholder="Nama produk atau kapasitas"></label></div>
-    <ul class="document-list">${items.map((item) => `<li data-catalog-item>
-      <a href="${item.href}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`${item.title} (PDF, tab baru)`)}">
-        <span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.description)}</small></span><span class="file-type" aria-hidden="true">PDF</span>
+    <ul class="document-list">${items.map((item, index) => `<li data-catalog-item>
+      <a href="${item.href}" target="_blank" rel="noopener noreferrer"${item.photo ? ' class="document-with-photo"' : ''} aria-label="${escapeHtml(`${item.title} (PDF, tab baru)`)}"${item.photo ? ` aria-describedby="${id}-photo-${index}"` : ''}>
+        ${item.photo ? `<img id="${id}-photo-${index}" class="document-photo" src="${escapeHtml(item.photo.src)}" alt="${escapeHtml(item.photo.alt)}" width="480" height="280" loading="lazy" decoding="async">` : ''}
+        <span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.description)}</small>${item.photo?.caption ? `<small class="document-photo-caption">${escapeHtml(item.photo.caption)}</small>` : ''}</span><span class="file-type" aria-hidden="true">PDF</span>
       </a></li>`).join('')}</ul>
     <p data-catalog-empty role="status" hidden>Tidak ada katalog yang cocok.</p>
   </section>`;
