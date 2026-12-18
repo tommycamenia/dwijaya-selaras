@@ -53,6 +53,15 @@
         <a id="sales-link" href="/sales/dashboard" hidden>Sales</a>
         <a id="mh-link" href="/internal/material-handling" hidden>Material Handling</a>
       </nav>
+      <details>
+        <summary>Tambah Super Admin</summary>
+        <form id="admin-create" class="staff-fields">
+          <label>Email kerja akun baru<input required type="email" name="email" maxlength="254" autocomplete="off"></label>
+          <label>Password akun baru<input required type="password" name="password" minlength="15" maxlength="128" autocomplete="new-password"></label>
+          <label>Konfirmasi password akun baru<input required type="password" name="confirmation" minlength="15" maxlength="128" autocomplete="new-password"></label>
+          <button type="submit">Buat akun Super Admin</button>
+        </form>
+      </details>
     </section>
     <!-- account-management -->
   </main>

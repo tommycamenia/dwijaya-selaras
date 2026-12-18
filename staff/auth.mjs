@@ -28,6 +28,7 @@ export async function verifyPassword(password, encoded) {
 
 export const digest = value => createHash('sha256').update(value).digest('hex');
 export const newToken = () => hex(randomBytes(32));
+export const superAdminActor = id => id === 1 ? 'super-admin' : 'super-admin:' + id;
 export const sessionCookie = (token = '', age = sessionLifetime) =>
   cookieName + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + age;
 export function readToken(request) {
@@ -78,8 +79,8 @@ export async function staffIdentity(request, db, now = seconds()) {
 export async function dashboardIdentity(request, db) {
   const token = readToken(request);
   if (!token) return null;
-  const admin = await one(db.prepare(`SELECT a.email FROM super_admin_sessions s JOIN super_admin a
-    ON a.id=1 AND a.generation=s.generation WHERE s.token_hash=? AND s.expires_at>?`).bind(digest(token), seconds()));
-  if (admin) return { id: 'super-admin', email: admin.email, kind: 'super-admin' };
+  const admin = await one(db.prepare(`SELECT a.id,a.email FROM super_admin_sessions s JOIN super_admin a
+    ON a.id=s.admin_id AND a.generation=s.generation WHERE s.token_hash=? AND s.expires_at>?`).bind(digest(token), seconds()));
+  if (admin) return { id: superAdminActor(admin.id), adminId: admin.id, email: admin.email, kind: 'super-admin' };
   return staffIdentity(request, db);
 }

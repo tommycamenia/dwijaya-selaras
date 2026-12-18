@@ -281,3 +281,66 @@ test('division admins manage only operational staff wholly within their division
   assert.equal((await accounts(delegated)).status, 403);
   assert.equal((await reset(id)).status, 403);
 });
+
+test('multiple Super Admin migration preserves the original account and session', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    const folder = new URL('../drizzle/', import.meta.url);
+    db.exec(readFileSync(new URL('0005_super_admin.sql', folder), 'utf8'));
+    db.exec("INSERT INTO super_admin VALUES (1,'original@example.test','original-hash','','[]',3,-1,NULL)");
+    db.exec("INSERT INTO super_admin_sessions VALUES ('existing-token',3,12345)");
+    db.exec("INSERT INTO super_admin_audit VALUES ('audit','super_admin.activated',123)");
+    db.exec(readFileSync(new URL('0007_multiple_super_admins.sql', folder), 'utf8'));
+    assert.equal(db.prepare('SELECT email FROM super_admin WHERE id=1').get().email, 'original@example.test');
+    assert.equal(db.prepare('SELECT admin_id FROM super_admin_sessions').get().admin_id, 1);
+    assert.equal(db.prepare('SELECT event FROM super_admin_audit').get().event, 'super_admin.activated');
+    assert.throws(() => db.exec("INSERT INTO super_admin(email,password_hash,authenticator,recovery_hashes,last_step) VALUES ('ORIGINAL@example.test','x','','[]',-1)"), /UNIQUE/);
+  } finally {
+    db.close();
+  }
+});
+
+test('a Super Admin creates another admin whose recovery and logout are independent', async t => {
+  const db = dbFixture(t);
+  await seedAdmin(db);
+  const email = 'second@example.test';
+  const password = 'Second fixture password!';
+  const nextPassword = 'Second replacement password!';
+  const send = (action, data = {}, headers = {}) => handleStaff(new Request(base + '/api/staff', {
+    method: 'POST', headers: { origin: base, 'content-type': 'application/json', ...headers },
+    body: JSON.stringify({ action, ...data }),
+  }), db);
+  const lookup = headers => dashboardIdentity(new Request(base, { headers }), db);
+  assert.equal((await send('admin-create', { email, password })).status, 403);
+  const original = session(await send('admin-login', { email: adminEmail, password: adminPassword }));
+  const staffEmail = 'ordinary@example.test';
+  assert.equal((await send('create', { name: 'Staf', email: staffEmail, password: temporary,
+    assignments: [{ role: 'division-admin', division: 'landscape' }] }, original)).status, 201);
+  const provisional = session(await send('login', { email: staffEmail, password: temporary }));
+  const staff = session(await send('change-password', { currentPassword: temporary, password: replacement }, provisional));
+  assert.equal((await send('admin-create', { email, password }, staff)).status, 403);
+  assert.equal((await send('admin-create', { email, password }, { ...original, origin: 'https://other.example' })).status, 403);
+
+  const created = await send('admin-create', { email, password }, original);
+  assert.equal(created.status, 201, await created.clone().text());
+  const { codes } = await created.json();
+  assert.equal(codes.length, 8);
+  assert.equal((await send('admin-create', { email: email.toUpperCase(), password }, original)).status, 409);
+  const second = session(await send('admin-login', { email, password }));
+  assert.equal((await lookup(original)).id, 'super-admin');
+  assert.equal((await lookup(second)).id, 'super-admin:2');
+  assert.equal((await send('admin-recover', { email: adminEmail, password: nextPassword, recoveryCode: codes[0] })).status, 401);
+  assert.equal((await send('admin-recover', { email, password: nextPassword, recoveryCode: codes[0] })).status, 200);
+  assert.equal(await lookup(second), null);
+  assert.equal((await lookup(original)).email, adminEmail);
+  const recovered = session(await send('admin-login', { email, password: nextPassword }));
+  assert.equal((await lookup(recovered)).email, email);
+  assert.equal((await send('logout', {}, recovered)).status, 200);
+  assert.equal(await lookup(recovered), null);
+  assert.equal((await lookup(original)).email, adminEmail);
+  const records = (await db.prepare('SELECT event,actor,admin_id FROM super_admin_audit ORDER BY rowid').all()).results;
+  assert.deepEqual(records.map(row => [row.event, row.actor, row.admin_id]), [
+    ['super_admin.created', 'super-admin', 2],
+    ['super_admin.recovered', 'super-admin:2', 2],
+  ]);
+});
