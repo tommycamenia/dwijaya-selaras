@@ -144,13 +144,13 @@ async function readInput(request) {
   } catch { return null; }
 }
 
-export async function handleStaff(request, db, now = seconds(), adminKey) {
+export async function handleStaff(request, db, now = seconds()) {
   const url = new URL(request.url);
   if (request.method === 'GET') {
     const identity = await dashboardIdentity(request, db);
     if (!identity) return failure('forbidden', 403);
     if (url.searchParams.get('view') !== 'accounts') {
-      return json({ ...metadata(identity), adminSetup: await canConfigureAdmin(db, identity, adminKey) });
+      return json({ ...metadata(identity), adminSetup: await canConfigureAdmin(db, identity) });
     }
     if (!hasAdminAccess(identity)) return failure('forbidden', 403);
     const staff = await db.prepare(`SELECT u.id,u.name,u.email,u.active,u.must_change,u.temporary_until,
@@ -169,8 +169,8 @@ export async function handleStaff(request, db, now = seconds(), adminKey) {
     return json({ ok: true }, 200, { 'set-cookie': await endStaffSession(request, db) });
   }
   if (typeof input.action === 'string' && input.action.startsWith('admin-')) {
-    const identity = input.action.endsWith('-setup') ? await dashboardIdentity(request, db) : null;
-    return handleAdminAction(db, request, input, identity, adminKey, now);
+    const identity = input.action === 'admin-setup' ? await dashboardIdentity(request, db) : null;
+    return handleAdminAction(db, request, input, identity, now);
   }
   const actor = await dashboardIdentity(request, db);
   if (!hasAdminAccess(actor)) return failure('forbidden', 403);

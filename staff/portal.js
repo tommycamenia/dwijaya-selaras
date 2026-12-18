@@ -9,11 +9,8 @@ const errors = {
   too_many_attempts: 'Terlalu banyak percobaan. Coba lagi setelah 15 menit.',
   email_exists: 'Email tersebut sudah terdaftar.',
   forbidden: 'Sesi tidak berlaku atau tindakan ini tidak diizinkan.',
-  invalid_admin_credentials: 'Email, password, atau kode tidak valid. Untuk masuk, gunakan kode autentikator yang belum pernah dipakai.',
-  invalid_admin_code: 'Kode dari autentikator baru tidak valid. Periksa pengaturan waktu perangkat.',
+  invalid_admin_credentials: 'Email, password, atau kode pemulihan tidak valid.',
   invalid_admin_password: 'Gunakan minimal 15 karakter. Saat pemulihan, pilih password yang berbeda dari password sebelumnya.',
-  admin_setup_expired: 'Pengaturan sudah kedaluwarsa. Pilih Batal dan mulai lagi.',
-  admin_unavailable: 'Login Super Admin dengan email belum tersedia.',
 };
 const notice = message => { $('notice').textContent = message; };
 const desc = assignments => assignments.map(x => roles[x.role] + ' · ' + divisions[x.division]).join(', ');
@@ -151,51 +148,36 @@ function bindForm(form, send) {
 }
 const onForm = (id, send) => bindForm($(id), send);
 
-let enrollment;
+let completedMode;
 
-function clearEnrollment() {
-  enrollment = undefined;
-  $('admin-enrollment').hidden = true;
-  $('admin-seed').textContent = '';
-  $('admin-recovery-codes').replaceChildren();
-  $('admin-finish').reset();
-}
-
-function startEnrollment(mode) {
-  const action = 'admin-begin-' + mode;
-  onForm(action, async (data, form) => {
-    const result = await request(action, data);
+function bindAdminPasswordForm(id, action) {
+  onForm(id, async (data, form) => {
+    const { confirmation, ...fields } = data;
+    if (fields.password !== confirmation) throw new Error('Konfirmasi password belum sama.');
+    const result = await request(action, fields);
     form.reset();
-    enrollment = { mode, ticket: result.ticket };
-    $('admin-seed').textContent = result.seed;
+    completedMode = action;
+    for (const id of ['signin', 'admin', 'workspaces']) $(id).hidden = true;
     $('admin-recovery-codes').replaceChildren(...result.codes.map(code => {
       const item = node('li');
       item.append(node('code', code));
       return item;
     }));
-    $('signin').hidden = true;
-    $('admin').hidden = true;
-    $('admin-enrollment').hidden = false;
-    $('admin-enrollment').scrollIntoView({ block: 'start' });
+    $('admin-backup').hidden = false;
+    $('admin-backup-title').scrollIntoView({ block: 'start' });
   });
 }
 
-startEnrollment('setup');
-startEnrollment('recovery');
+bindAdminPasswordForm('admin-activate', 'admin-setup');
+bindAdminPasswordForm('admin-recover', 'admin-recover');
 onForm('admin-login', async data => { await request('admin-login', data); location.reload(); });
-onForm('admin-finish', async data => {
-  if (data.password !== data.confirmation) throw new Error('Konfirmasi password belum sama.');
-  const { mode, ticket } = enrollment;
-  await request('admin-finish-' + mode, { ticket, password: data.password, code: data.code });
-  clearEnrollment();
-  await load();
-  notice(mode === 'setup'
-    ? 'Login Super Admin sudah aktif. Pilih Keluar, lalu masuk dengan email, password, dan kode autentikator berikutnya.'
-    : 'Autentikator dan password sudah diganti. Masuk dengan password baru dan kode autentikator berikutnya.');
-});
-$('admin-cancel').addEventListener('click', () => {
-  clearEnrollment();
-  load().then(() => notice('')).catch(error => notice(error.message));
+$('admin-backup-done').addEventListener('click', () => {
+  $('admin-backup').hidden = true;
+  $('admin-recovery-codes').replaceChildren();
+  load().then(() => notice(completedMode === 'admin-setup'
+    ? 'Login Super Admin sudah aktif. Pilih Keluar, lalu masuk sebagai Super Admin dengan email kerja dan password.'
+    : 'Password sudah diganti dan sesi sebelumnya dicabut. Masuk sebagai Super Admin dengan password baru.'))
+    .catch(error => notice(error.message));
 });
 
 onForm('login', async data => { await request('login', data); location.reload(); });

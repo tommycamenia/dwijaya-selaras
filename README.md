@@ -57,3 +57,8 @@ Sales melihat permintaan untuk divisi yang ditugaskan. Material Handling membutu
 
 Migrasi `0004_staff_accounts.sql` menambahkan akun, penugasan, sesi, pembatasan percobaan login, dan log audit. Jalankan `node --test sales/sales.test.mjs ops/workspace.test.mjs staff/staff.test.mjs` untuk uji lokal.
 
+### Login Super Admin dengan email kerja
+
+Owner mengaktifkan akun pertama dari Portal Staf dengan mengisi email kerja dan password minimal 15 karakter. Untuk masuk, pilih **Masuk sebagai Super Admin**, lalu isi email kerja dan password.
+
+Simpan delapan kode cadangan yang tampil setelah aktivasi. Jika lupa password, gunakan **Pulihkan akun Super Admin** dengan email kerja, salah satu kode cadangan, dan password baru. Pemulihan mencabut sesi yang masih aktif serta mengganti semua kode cadangan.

@@ -31,36 +31,27 @@
         <form id="admin-login" class="staff-fields">
           <label>Email kerja<input required type="email" name="email" autocomplete="username" maxlength="254"></label>
           <label>Password<input required type="password" name="password" autocomplete="current-password" maxlength="128"></label>
-          <label>Kode autentikator<input required name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
           <button type="submit">Masuk sebagai Super Admin</button>
         </form>
         <details>
-          <summary>Pulihkan autentikator Super Admin</summary>
-          <p>Gunakan password saat ini dan satu kode pemulihan untuk memasang autentikator baru.</p>
-          <form id="admin-begin-recovery" class="staff-fields">
+          <summary>Pulihkan akun Super Admin</summary>
+          <p>Gunakan salah satu kode cadangan yang disimpan saat aktivasi untuk mengganti password.</p>
+          <form id="admin-recover" class="staff-fields">
             <label>Email kerja<input required type="email" name="email" autocomplete="username" maxlength="254"></label>
-            <label>Password saat ini<input required type="password" name="password" autocomplete="current-password" maxlength="128"></label>
             <label>Kode pemulihan<input required name="recoveryCode" autocomplete="off" spellcheck="false" maxlength="27"></label>
-            <button type="submit">Mulai pemulihan</button>
+            <label>Password baru<input required type="password" name="password" autocomplete="new-password" minlength="15" maxlength="128"></label>
+            <label>Konfirmasi password baru<input required type="password" name="confirmation" autocomplete="new-password" minlength="15" maxlength="128"></label>
+            <button type="submit">Ganti password Super Admin</button>
           </form>
         </details>
       </details>
       <a href="/signin-with-chatgpt?return_to=%2Finternal%2Fstaff" target="_top">Masuk sebagai owner dengan ChatGPT</a>
     </section>
-    <section id="admin-enrollment" hidden aria-labelledby="admin-enrollment-title">
-      <h2 id="admin-enrollment-title">Atur autentikator Super Admin</h2>
-      <p>Tambahkan akun berbasis waktu di aplikasi autentikator, lalu masukkan kunci berikut secara manual. Pengaturan ini berlaku selama 10 menit.</p>
-      <p><strong>Kunci autentikator</strong> <code id="admin-seed"></code></p>
-      <p>Simpan kode pemulihan berikut di tempat aman sebelum melanjutkan. Setelah konfirmasi, kode hanya tersedia dari salinan Anda.</p>
+    <section id="admin-backup" hidden aria-labelledby="admin-backup-title">
+      <h2 id="admin-backup-title">Simpan kode pemulihan</h2>
+      <p>Simpan kode ini di tempat aman sebelum menutup halaman. Setiap pemulihan mengganti seluruh kode lama.</p>
       <ul id="admin-recovery-codes" class="recovery-codes"></ul>
-      <form id="admin-finish" class="staff-fields">
-        <label>Password baru<input required type="password" name="password" autocomplete="new-password" minlength="15" maxlength="128"></label>
-        <label>Konfirmasi password baru<input required type="password" name="confirmation" autocomplete="new-password" minlength="15" maxlength="128"></label>
-        <label>Kode dari autentikator baru<input required name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
-        <label class="recovery-confirmation"><input type="checkbox" required> Saya sudah menyimpan kode pemulihan</label>
-        <button type="submit">Konfirmasi autentikator</button>
-        <button type="button" id="admin-cancel">Batal</button>
-      </form>
+      <button type="button" id="admin-backup-done">Saya sudah menyimpan kode</button>
     </section>
     <section id="change" hidden>
       <h2>Ganti password sebelum melanjutkan</h2>
@@ -85,10 +76,12 @@
       <h2>Super Admin</h2>
       <details id="admin-setup" hidden>
         <summary>Aktifkan login Super Admin dengan email</summary>
-        <p>Daftarkan satu akun Super Admin untuk masuk dengan password dan autentikator.</p>
-        <form id="admin-begin-setup" class="staff-fields">
+        <p>Daftarkan email kerja dan buat password Super Admin. Simpan kode cadangan yang muncul setelah aktivasi.</p>
+        <form id="admin-activate" class="staff-fields">
           <label>Email kerja Super Admin<input required type="email" name="email" autocomplete="username" maxlength="254"></label>
-          <button type="submit">Siapkan autentikator</button>
+          <label>Password baru<input required type="password" name="password" autocomplete="new-password" minlength="15" maxlength="128"></label>
+          <label>Konfirmasi password baru<input required type="password" name="confirmation" autocomplete="new-password" minlength="15" maxlength="128"></label>
+          <button type="submit">Aktifkan akun Super Admin</button>
         </form>
       </details>
       <div class="staff-grid">
