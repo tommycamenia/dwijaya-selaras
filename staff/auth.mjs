@@ -37,12 +37,30 @@ export function readToken(request) {
 
 export async function endStaffSession(request, db) {
   const token = readToken(request);
-  if (token) await db.prepare('DELETE FROM staff_sessions WHERE token_hash=?').bind(digest(token)).run();
+  if (token) {
+    const hash = digest(token);
+    await db.batch([
+      db.prepare('DELETE FROM staff_sessions WHERE token_hash=?').bind(hash),
+      db.prepare('DELETE FROM super_admin_sessions WHERE token_hash=?').bind(hash),
+    ]);
+  }
   return sessionCookie('', 0);
 }
 
 const one = async statement => (await statement.all()).results[0];
 export { one };
+
+export async function permitLogin(db, request, email, now) {
+  const ip = request.headers.get('cf-connecting-ip') ?? 'local';
+  const interval = Math.floor(now / 900);
+  const count = scope => db.prepare(`INSERT INTO staff_login_limits(bucket,expires_at,attempts) VALUES(?,?,1)
+    ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1 RETURNING attempts`)
+    .bind(digest(scope + ':' + interval), (interval + 1) * 900);
+  const [, device, account] = await db.batch([
+    db.prepare('DELETE FROM staff_login_limits WHERE expires_at<=?').bind(now), count('ip:' + ip), count('email:' + email),
+  ]);
+  return device.results[0].attempts <= 60 && account.results[0].attempts <= 10;
+}
 
 export function siteOwner(request) {
   const identity = { id: request.headers.get('oai-authenticated-user-id'), email: request.headers.get('oai-authenticated-user-email') };
@@ -64,6 +82,10 @@ export async function staffIdentity(request, db, now = seconds()) {
 }
 
 export async function dashboardIdentity(request, db) {
-  // When testing a staff session, apply its permissions even in a browser signed in as the owner.
-  return readToken(request) ? staffIdentity(request, db) : siteOwner(request);
+  const token = readToken(request);
+  if (!token) return siteOwner(request);
+  const admin = await one(db.prepare(`SELECT a.email FROM super_admin_sessions s JOIN super_admin a
+    ON a.id=1 AND a.generation=s.generation WHERE s.token_hash=? AND s.expires_at>?`).bind(digest(token), seconds()));
+  if (admin) return { id: 'super-admin', email: admin.email, kind: 'super-admin' };
+  return staffIdentity(request, db);
 }

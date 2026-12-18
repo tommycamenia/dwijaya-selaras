@@ -1,5 +1,6 @@
-import { divisions, isOwner, roles, canSell, materialPermissions } from './access.mjs';
-import { dashboardIdentity, digest, endStaffSession, hashPassword, newToken, one, passwordValid, readToken,
+import { divisions, isOwner, hasAdminAccess, roles, canSell, materialPermissions } from './access.mjs';
+import { canConfigureAdmin, handleAdminAction } from './admin.mjs';
+import { dashboardIdentity, digest, endStaffSession, hashPassword, newToken, one, passwordValid, permitLogin, readToken,
   seconds, sessionCookie, sessionLifetime, staffIdentity, temporaryLifetime, verifyPassword } from './auth.mjs';
 
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), {
@@ -20,7 +21,7 @@ const audit = (db, actor, id, event, now) =>
     .bind(crypto.randomUUID(), actor.id, id, event, now);
 const metadata = identity => ({
   name: identity.fullName, email: identity.email, mustChange: Boolean(identity.mustChange),
-  assignments: identity.assignments ?? [], owner: isOwner(identity),
+  assignments: identity.assignments ?? [], owner: isOwner(identity), superAdmin: hasAdminAccess(identity),
   sales: canSell(identity), materialHandling: Boolean(materialPermissions(identity)),
 });
 
@@ -73,17 +74,6 @@ async function manageStaff(db, actor, input, now) {
     ]);
   }
   return json({ ok: true });
-}
-
-async function permitLogin(db, request, email, now) {
-  const ip = request.headers.get('cf-connecting-ip') ?? 'local';
-  const count = scope => db.prepare(`INSERT INTO staff_login_limits(bucket,expires_at,attempts) VALUES(?,?,1)
-    ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1 RETURNING attempts`)
-    .bind(digest(scope + ':' + Math.floor(now / 900)), (Math.floor(now / 900) + 1) * 900);
-  const [, device, account] = await db.batch([
-    db.prepare('DELETE FROM staff_login_limits WHERE expires_at<=?').bind(now), count('ip:' + ip), count('email:' + email),
-  ]);
-  return device.results[0].attempts <= 60 && account.results[0].attempts <= 10;
 }
 
 async function login(db, request, input, now) {
@@ -154,13 +144,15 @@ async function readInput(request) {
   } catch { return null; }
 }
 
-export async function handleStaff(request, db, now = seconds()) {
+export async function handleStaff(request, db, now = seconds(), adminKey) {
   const url = new URL(request.url);
   if (request.method === 'GET') {
     const identity = await dashboardIdentity(request, db);
     if (!identity) return failure('forbidden', 403);
-    if (url.searchParams.get('view') !== 'accounts') return json(metadata(identity));
-    if (!isOwner(identity)) return failure('forbidden', 403);
+    if (url.searchParams.get('view') !== 'accounts') {
+      return json({ ...metadata(identity), adminSetup: await canConfigureAdmin(db, identity, adminKey) });
+    }
+    if (!hasAdminAccess(identity)) return failure('forbidden', 403);
     const staff = await db.prepare(`SELECT u.id,u.name,u.email,u.active,u.must_change,u.temporary_until,
       (SELECT json_group_array(json_object('role',role,'division',division)) FROM staff_assignments a WHERE a.staff_id=u.id) assignments
       FROM staff_users u ORDER BY u.name,u.email`).all();
@@ -176,8 +168,12 @@ export async function handleStaff(request, db, now = seconds()) {
   if (input.action === 'logout') {
     return json({ ok: true }, 200, { 'set-cookie': await endStaffSession(request, db) });
   }
+  if (typeof input.action === 'string' && input.action.startsWith('admin-')) {
+    const identity = input.action.endsWith('-setup') ? await dashboardIdentity(request, db) : null;
+    return handleAdminAction(db, request, input, identity, adminKey, now);
+  }
   const actor = await dashboardIdentity(request, db);
-  if (!isOwner(actor)) return failure('forbidden', 403);
+  if (!hasAdminAccess(actor)) return failure('forbidden', 403);
   if (input.action === 'create') return createStaff(db, actor, input, now);
   if (input.action === 'edit' || input.action === 'reset') return manageStaff(db, actor, input, now);
   return failure('invalid_fields', 400);

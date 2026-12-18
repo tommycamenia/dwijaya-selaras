@@ -2,11 +2,13 @@ export const roles = ['sales', 'warehouse', 'purchasing', 'finance', 'manager'];
 export const divisions = ['material-handling', 'water-technology', 'landscape'];
 
 export function isOwner(identity) {
-  return Boolean(identity?.id && identity.kind !== 'staff' && identity.email?.toLowerCase() === 'tommy@camenia.com');
+  return Boolean(identity?.id && !identity.kind && identity.email?.toLowerCase() === 'tommy@camenia.com');
 }
 
+export const hasAdminAccess = identity => isOwner(identity) || identity?.kind === 'super-admin';
+
 export function canSell(identity) {
-  return isOwner(identity) || salesDivisions(identity).length > 0;
+  return hasAdminAccess(identity) || salesDivisions(identity).length > 0;
 }
 
 export function salesDivisions(identity) {
@@ -23,7 +25,7 @@ const operations = {
 };
 
 export function materialPermissions(identity) {
-  if (isOwner(identity)) return { owner: true, financial: true };
+  if (hasAdminAccess(identity)) return { owner: true, financial: true };
   if (identity?.kind !== 'staff' || identity.mustChange) return null;
   const assigned = identity.assignments.filter(entry => entry.division === 'material-handling').map(entry => entry.role);
   return assigned.length ? {

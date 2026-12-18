@@ -1,10 +1,10 @@
 import { validateRequest } from './request-validation.mjs';
-import { isOwner, salesDivisions } from '../staff/access.mjs';
+import { hasAdminAccess, salesDivisions } from '../staff/access.mjs';
 
 // Identity must come from the hosting platform's verified request headers, never JSON.
 const statuses = new Set(['new', 'processing', 'quoted', 'closed']);
-export { isOwner as authorized };
-const scope = identity => isOwner(identity) ? null : JSON.stringify(salesDivisions(identity));
+export { hasAdminAccess as authorized };
+const scope = identity => hasAdminAccess(identity) ? null : JSON.stringify(salesDivisions(identity));
 const byDivision = "(? IS NULL OR topic IN (SELECT value FROM json_each(?)))";
 
 export async function createRequest(db, input, { id = crypto.randomUUID(), now = new Date().toISOString() } = {}) {
