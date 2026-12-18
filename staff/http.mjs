@@ -1,4 +1,4 @@
-import { divisions, hasAdminAccess, roles, canSell, materialPermissions } from './access.mjs';
+import { divisions, hasAdminAccess, managedDivisions, roles, canSell, materialPermissions } from './access.mjs';
 import { handleAdminAction } from './admin.mjs';
 import { dashboardIdentity, digest, endStaffSession, hashPassword, newToken, one, passwordValid, permitLogin, readToken,
   seconds, sessionCookie, sessionLifetime, staffIdentity, temporaryLifetime, verifyPassword } from './auth.mjs';
@@ -14,65 +14,92 @@ const nameValue = value => typeof value === 'string' && value.trim().length <= 1
 const validAssignments = entries => Array.isArray(entries) && entries.length >= 1 && entries.length <= 15 &&
   entries.every(entry => entry && roles.includes(entry.role) && divisions.includes(entry.division)) &&
   new Set(entries.map(entry => entry.role + ':' + entry.division)).size === entries.length;
-const assignmentWrites = (db, id, entries) => entries.map(entry =>
-  db.prepare('INSERT INTO staff_assignments(staff_id,role,division) VALUES (?,?,?)').bind(id, entry.role, entry.division));
-const audit = (db, actor, id, event, now) =>
-  db.prepare('INSERT INTO staff_audit(id,actor,staff_id,event,created_at) VALUES (?,?,?,?,?)')
-    .bind(crypto.randomUUID(), actor.id, id, event, now);
+const assignmentWrites = (db, id, entries, guard, params) => entries.map(entry =>
+  db.prepare(`INSERT INTO staff_assignments(staff_id,role,division) SELECT ?,?,? WHERE ${guard}`)
+    .bind(id, entry.role, entry.division, ...params));
 const metadata = identity => ({
   name: identity.fullName, email: identity.email, mustChange: Boolean(identity.mustChange),
   assignments: identity.assignments ?? [], superAdmin: hasAdminAccess(identity),
+  managedDivisions: managedDivisions(identity),
   sales: canSell(identity), materialHandling: Boolean(materialPermissions(identity)),
 });
 
-async function createStaff(db, actor, input, now) {
+function delegation(request, actor, now) {
+  const scope = `SELECT a.division FROM staff_assignments a JOIN staff_users u ON u.id=a.staff_id
+    JOIN staff_sessions s ON s.staff_id=u.id AND s.password_version=u.password_version
+    WHERE a.role='division-admin' AND u.id=? AND s.token_hash=? AND s.expires_at>? AND u.active=1 AND u.must_change=0`;
+  const params = [actor.id, digest(readToken(request)), now];
+  return {
+    scope, params,
+    target: alias => `EXISTS (SELECT 1 FROM staff_assignments WHERE staff_id=${alias}.id)
+      AND NOT EXISTS (SELECT 1 FROM staff_assignments WHERE staff_id=${alias}.id
+        AND (role='division-admin' OR division NOT IN (${scope})))`,
+    proposed: `NOT EXISTS (SELECT 1 FROM json_each(?) WHERE value NOT IN (${scope}))`,
+  };
+}
+
+async function createStaff(db, actor, input, now, delegated) {
   const name = nameValue(input.name);
   const email = normalizeEmail(input.email);
   const { password, assignments } = input;
   if (!name || !emailValid(email) || !passwordValid(password) || !validAssignments(assignments)) return failure('invalid_fields', 400);
+  if (delegated && assignments.some(entry => entry.role === 'division-admin')) return failure('forbidden', 403);
 
   const id = crypto.randomUUID();
   const hash = await hashPassword(password);
+  const guard = 'EXISTS (SELECT 1 FROM staff_users WHERE id=?)';
+  const proposed = delegated ? [JSON.stringify(assignments.map(entry => entry.division)), ...delegated.params] : [];
   try {
-    await db.batch([
-      db.prepare('INSERT INTO staff_users(id,name,email,password_hash,temporary_until,created_at) VALUES (?,?,?,?,?,?)')
-        .bind(id, name, email, hash, now + temporaryLifetime, now),
-      ...assignmentWrites(db, id, assignments),
-      audit(db, actor, id, 'staff.created', now),
+    const [created] = await db.batch([
+      db.prepare(`INSERT INTO staff_users(id,name,email,password_hash,temporary_until,created_at)
+        SELECT ?,?,?,?,?,? WHERE ${delegated?.proposed ?? '1'}`)
+        .bind(id, name, email, hash, now + temporaryLifetime, now, ...proposed),
+      ...assignmentWrites(db, id, assignments, guard, [id]),
+      db.prepare(`INSERT INTO staff_audit(id,actor,staff_id,event,created_at)
+        SELECT ?,?,?,'staff.created',? WHERE ${guard}`).bind(crypto.randomUUID(), actor.id, id, now, id),
     ]);
+    return created.meta.changes ? json({ id }, 201) : failure('forbidden', 403);
   } catch (error) {
-    if (String(error.message).includes('UNIQUE constraint failed')) return failure('email_exists', 409);
+    if (String(error.message).includes('UNIQUE constraint failed')) {
+      return delegated ? failure('invalid_fields', 400) : failure('email_exists', 409);
+    }
     throw error;
   }
-  return json({ id }, 201);
 }
 
-async function manageStaff(db, actor, input, now) {
-  const { id, action } = input;
+async function manageStaff(db, actor, input, now, delegated) {
+  const { id, action, assignments } = input;
   if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)) return failure('invalid_fields', 400);
-  const account = await one(db.prepare('SELECT id FROM staff_users WHERE id=?').bind(id));
-  if (!account) return failure('not_found', 404);
-  if (action === 'edit') {
-    const name = nameValue(input.name);
-    if (!name || !validAssignments(input.assignments) || typeof input.active !== 'boolean') return failure('invalid_fields', 400);
-    await db.batch([
-      db.prepare('UPDATE staff_users SET name=?,active=? WHERE id=?').bind(name, Number(input.active), id),
-      db.prepare('DELETE FROM staff_assignments WHERE staff_id=?').bind(id),
-      ...assignmentWrites(db, id, input.assignments),
-      ...(!input.active ? [db.prepare('DELETE FROM staff_sessions WHERE staff_id=?').bind(id)] : []),
-      audit(db, actor, id, 'staff.updated', now),
-    ]);
-  } else {
-    if (!passwordValid(input.password)) return failure('invalid_password', 400);
-    const hash = await hashPassword(input.password);
-    await db.batch([
-      db.prepare(`UPDATE staff_users SET password_hash=?,must_change=1,password_version=password_version+1,temporary_until=?
-        WHERE id=?`).bind(hash, now + temporaryLifetime, id),
-      db.prepare('DELETE FROM staff_sessions WHERE staff_id=?').bind(id),
-      audit(db, actor, id, 'staff.password_reset', now),
-    ]);
-  }
-  return json({ ok: true });
+  const edit = action === 'edit';
+  const name = nameValue(input.name);
+  if (edit && (!name || !validAssignments(assignments) || typeof input.active !== 'boolean')) return failure('invalid_fields', 400);
+  if (edit && delegated && assignments.some(entry => entry.role === 'division-admin')) return failure('forbidden', 403);
+  if (!edit && !passwordValid(input.password)) return failure('invalid_password', 400);
+  const hash = edit ? null : await hashPassword(input.password);
+  const eventId = crypto.randomUUID();
+  const guard = 'EXISTS (SELECT 1 FROM staff_audit WHERE id=?)';
+  const conditions = delegated ? [
+    delegated.target('u'),
+    ...(edit ? [delegated.proposed] : []),
+  ] : ['1'];
+  const params = delegated ? [
+    ...delegated.params,
+    ...(edit ? [JSON.stringify(assignments.map(entry => entry.division)), ...delegated.params] : []),
+  ] : [];
+  // The audit row authorizes subsequent statements in the same D1 transaction.
+  const [recorded] = await db.batch([
+    db.prepare(`INSERT INTO staff_audit(id,actor,staff_id,event,created_at)
+      SELECT ?,?,u.id,?,? FROM staff_users u WHERE u.id=? AND ${conditions.join(' AND ')}`)
+      .bind(eventId, actor.id, edit ? 'staff.updated' : 'staff.password_reset', now, id, ...params),
+    ...(edit ? [
+      db.prepare(`UPDATE staff_users SET name=?,active=? WHERE id=? AND ${guard}`).bind(name, Number(input.active), id, eventId),
+      db.prepare(`DELETE FROM staff_assignments WHERE staff_id=? AND ${guard}`).bind(id, eventId),
+      ...assignmentWrites(db, id, assignments, guard, [eventId]),
+    ] : [db.prepare(`UPDATE staff_users SET password_hash=?,must_change=1,password_version=password_version+1,temporary_until=?
+        WHERE id=? AND ${guard}`).bind(hash, now + temporaryLifetime, id, eventId)]),
+    ...(!edit || !input.active ? [db.prepare(`DELETE FROM staff_sessions WHERE staff_id=? AND ${guard}`).bind(id, eventId)] : []),
+  ]);
+  return recorded.meta.changes ? json({ ok: true }) : delegated ? failure('forbidden', 403) : failure('not_found', 404);
 }
 
 async function login(db, request, input, now) {
@@ -149,10 +176,12 @@ export async function handleStaff(request, db, now = seconds()) {
     const identity = await dashboardIdentity(request, db);
     if (!identity) return failure('forbidden', 403);
     if (url.searchParams.get('view') !== 'accounts') return json(metadata(identity));
-    if (!hasAdminAccess(identity)) return failure('forbidden', 403);
+    const delegated = hasAdminAccess(identity) ? null : delegation(request, identity, now);
+    if (delegated && !managedDivisions(identity).length) return failure('forbidden', 403);
     const staff = await db.prepare(`SELECT u.id,u.name,u.email,u.active,u.must_change,u.temporary_until,
       (SELECT json_group_array(json_object('role',role,'division',division)) FROM staff_assignments a WHERE a.staff_id=u.id) assignments
-      FROM staff_users u ORDER BY u.name,u.email`).all();
+      FROM staff_users u WHERE ${delegated?.target('u') ?? '1'} ORDER BY u.name,u.email`)
+      .bind(...(delegated?.params ?? [])).all();
     return json({ accounts: staff.results.map(row => ({ ...row, assignments: JSON.parse(row.assignments) })) });
   }
   if (request.method !== 'POST') return failure('method_not_allowed', 405);
@@ -169,8 +198,9 @@ export async function handleStaff(request, db, now = seconds()) {
     return handleAdminAction(db, request, input, now);
   }
   const actor = await dashboardIdentity(request, db);
-  if (!hasAdminAccess(actor)) return failure('forbidden', 403);
-  if (input.action === 'create') return createStaff(db, actor, input, now);
-  if (input.action === 'edit' || input.action === 'reset') return manageStaff(db, actor, input, now);
+  const delegated = hasAdminAccess(actor) ? null : managedDivisions(actor).length ? delegation(request, actor, now) : null;
+  if (!hasAdminAccess(actor) && !delegated) return failure('forbidden', 403);
+  if (input.action === 'create') return createStaff(db, actor, input, now, delegated);
+  if (input.action === 'edit' || input.action === 'reset') return manageStaff(db, actor, input, now, delegated);
   return failure('invalid_fields', 400);
 }

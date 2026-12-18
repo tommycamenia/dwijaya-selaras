@@ -1,0 +1,21 @@
+    <section id="account-management" hidden>
+      <h2>Kelola akun staf</h2>
+      <div class="staff-grid">
+        <div>
+          <h3>Daftarkan staf</h3>
+          <form id="create" class="staff-fields">
+            <label>Nama lengkap<input required name="name" autocomplete="off" maxlength="120"></label>
+            <label>Email kerja<input required name="email" type="email" autocomplete="off" maxlength="254"></label>
+            <label>Password sementara<input required type="password" name="password" minlength="15" maxlength="128" autocomplete="new-password"></label>
+            <p>Password sementara minimal 15 karakter dan berlaku 24 jam.</p>
+            <fieldset id="assignments"><legend>Penugasan role dan divisi</legend></fieldset>
+            <button type="button" id="add-assignment">Tambah penugasan</button>
+            <button type="submit">Daftarkan staf</button>
+          </form>
+        </div>
+        <div>
+          <h3>Akun staf</h3>
+          <div id="accounts"></div>
+        </div>
+      </div>
+    </section>

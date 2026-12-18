@@ -1,7 +1,9 @@
-export const roles = ['sales', 'warehouse', 'purchasing', 'finance', 'manager'];
+export const roles = ['sales', 'warehouse', 'purchasing', 'finance', 'manager', 'division-admin'];
 export const divisions = ['material-handling', 'water-technology', 'landscape'];
 
 export const hasAdminAccess = identity => identity?.kind === 'super-admin';
+export const managedDivisions = identity => identity?.kind === 'staff' && !identity.mustChange
+  ? identity.assignments.filter(entry => entry.role === 'division-admin').map(entry => entry.division) : [];
 
 export function canSell(identity) {
   return hasAdminAccess(identity) || salesDivisions(identity).length > 0;
@@ -23,7 +25,8 @@ const operations = {
 export function materialPermissions(identity) {
   if (hasAdminAccess(identity)) return { owner: true, financial: true };
   if (identity?.kind !== 'staff' || identity.mustChange) return null;
-  const assigned = identity.assignments.filter(entry => entry.division === 'material-handling').map(entry => entry.role);
+  const assigned = identity.assignments.filter(entry => entry.division === 'material-handling' &&
+    Object.hasOwn(operations, entry.role)).map(entry => entry.role);
   return assigned.length ? {
     views: [...new Set(assigned.flatMap(role => operations[role].views))],
     actions: [...new Set(assigned.flatMap(role => operations[role].actions))],

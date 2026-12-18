@@ -218,3 +218,66 @@ test('Super Admin provisions staff and the same staff session enforces password 
   assert.equal(JSON.stringify(list).includes('password_hash'), false);
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM staff_audit').all()).results[0].n, 7);
 });
+
+test('division admins manage only operational staff wholly within their divisions and writes are audited', async t => {
+  const db = dbFixture(t);
+  await seedAdmin(db);
+  const send = (body, headers = {}) => handleStaff(new Request(base + '/api/staff', {
+    method: 'POST', headers: { origin: base, 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  }), db);
+  const accounts = headers => handleStaff(new Request(base + '/api/staff?view=accounts', { headers }), db);
+  const admin = session(await send({ action: 'admin-login', email: adminEmail, password: adminPassword }));
+  const mh = 'material-handling';
+  const water = 'water-technology';
+  const mhSales = { role: 'sales', division: mh };
+  const waterSales = { role: 'sales', division: water };
+  const delegatedRole = { role: 'division-admin', division: mh };
+  const create = (email, assignments, headers = admin) => send({
+    action: 'create', name: 'Uji', email, password: temporary, assignments,
+  }, headers);
+  const make = async (email, assignments) => {
+    const response = await create(email, assignments);
+    assert.equal(response.status, 201);
+    return (await response.json()).id;
+  };
+  const email = 'division-admin@example.test';
+  const manager = await make(email, [delegatedRole]);
+  const peer = await make('peer@example.test', [delegatedRole, mhSales]);
+  const mixed = await make('mixed@example.test', [mhSales, waterSales]);
+  const external = await make('external@example.test', [waterSales]);
+  const local = await make('local@example.test', [mhSales]);
+
+  const provisioned = session(await send({ action: 'login', email, password: temporary }));
+  assert.equal((await accounts(provisioned)).status, 403);
+  const delegated = session(await send({ action: 'change-password', currentPassword: temporary, password: replacement }, provisioned));
+  const response = await accounts(delegated);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).accounts.map(account => account.id), [local]);
+  const identity = await dashboardIdentity(new Request(base, { headers: delegated }), db);
+  assert.deepEqual(await listRequests(db, identity), { error: 'forbidden' });
+  assert.equal((await handleMaterialHandling(new Request(base), db, identity)).status, 403);
+
+  assert.equal((await create('cross@example.test', [waterSales], delegated)).status, 403);
+  assert.equal((await create('privileged@example.test', [delegatedRole], delegated)).status, 403);
+  const created = await create('scoped@example.test', [mhSales], delegated);
+  assert.equal(created.status, 201, await created.clone().text());
+  const { id } = await created.json();
+  const edit = (target, assignments, headers = delegated) =>
+    send({ action: 'edit', id: target, name: 'Uji edit', active: true, assignments }, headers);
+  const reset = target => send({ action: 'reset', id: target, password: temporary }, delegated);
+  for (const target of [peer, mixed, external, manager]) {
+    assert.equal((await edit(target, [mhSales])).status, 403);
+    assert.equal((await reset(target)).status, 403);
+  }
+  assert.equal((await edit(id, [waterSales])).status, 403);
+  assert.equal((await edit(id, [delegatedRole])).status, 403);
+  assert.equal((await edit(id, [{ role: 'warehouse', division: mh }])).status, 200);
+  assert.equal((await reset(id)).status, 200);
+  const audit = await db.prepare('SELECT event, actor, staff_id FROM staff_audit WHERE actor=? AND staff_id=? ORDER BY rowid').bind(manager, id).all();
+  assert.deepEqual(audit.results.map(entry => entry.event), ['staff.created', 'staff.updated', 'staff.password_reset']);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM staff_audit WHERE actor=? AND staff_id<>?").bind(manager, id).all()).results[0].n, 1);
+  assert.equal((await edit(manager, [mhSales], admin)).status, 200);
+  assert.equal((await accounts(delegated)).status, 403);
+  assert.equal((await reset(id)).status, 403);
+});

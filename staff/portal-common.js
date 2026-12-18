@@ -1,6 +1,6 @@
 export const $ = id => document.getElementById(id);
 export const endpoint = '/api/staff';
-export const roles = { sales: 'Sales', warehouse: 'Gudang', purchasing: 'Pembelian', finance: 'Keuangan', manager: 'Pimpinan' };
+export const roles = { sales: 'Sales', warehouse: 'Gudang', purchasing: 'Pembelian', finance: 'Keuangan', manager: 'Pimpinan', 'division-admin': 'Admin Divisi' };
 export const divisions = { 'material-handling': 'Material Handling', 'water-technology': 'Water Technology', landscape: 'Landscape' };
 const errors = {
   invalid_login: 'Email atau password tidak valid, atau password sementara sudah kedaluwarsa.',
