@@ -1,6 +1,6 @@
 const menuButton = document.querySelector('.menu-toggle');
 const navigation = document.querySelector('#main-nav');
-const compactLayout = window.matchMedia('(max-width: 58rem)');
+const compactLayout = window.matchMedia('(max-width: 68rem)');
 const language = document.documentElement.lang;
 const navigationGroups = [...navigation.querySelectorAll('.nav-group')];
 

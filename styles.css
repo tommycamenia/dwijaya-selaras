@@ -34,7 +34,7 @@ h2 { font-size: clamp(2.75rem, 6vw, 4.5rem); letter-spacing: -.025em; }
 .brand { display: inline-flex; align-items: center; gap: .65rem; flex-shrink: 0; color: #fff; font: 800 1.55rem/.86 var(--heading-font); letter-spacing: .04em; text-decoration: none; }
 .brand-second { display: block; color: var(--amber); font-size: .98rem; letter-spacing: .24em; margin-top: .24rem; }
 .brand-logo { width: 2.75rem; height: 2.75rem; object-fit: contain; border-radius: .3rem; }
-.nav { display: flex; align-items: center; gap: clamp(1rem, 2.15vw, 2rem); }
+.nav { display: flex; align-items: center; gap: clamp(.75rem, 1.35vw, 1.5rem); }
 .nav > a { text-decoration: none; font-size: .9rem; font-weight: 700; white-space: nowrap; }
 .nav > a:not(.button):hover, .nav > a[aria-current='page']:not(.button) { color: var(--amber); }
 .nav-group { position: relative; }
@@ -176,13 +176,16 @@ h2 { font-size: clamp(2.75rem, 6vw, 4.5rem); letter-spacing: -.025em; }
 .whatsapp:hover { background: #085938; }
 .whatsapp-float { position: fixed; z-index: 3; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); border-radius: 2rem; box-shadow: 0 .25rem .9rem #0b141e45; }
 
-@media (max-width: 58rem) {
-  .shell { width: min(100% - 3rem, 75rem); }
+@media (max-width: 68rem) {
   .header-inner { min-height: 4.4rem; flex-wrap: wrap; gap: 0; padding-block: .65rem; }
   .nav { width: 100%; align-items: stretch; flex-direction: column; gap: 0; margin-top: .65rem; border-top: 1px solid #ffffff27; }
   .nav > a { display: flex; align-items: center; min-height: 2.75rem; padding: .5rem 0; white-space: normal; }
   .nav > .button { width: fit-content; margin-top: .25rem; padding-inline: .9rem; }
   .nav-panel { position: static; width: 100%; margin-bottom: .35rem; box-shadow: none; }
+}
+
+@media (max-width: 58rem) {
+  .shell { width: min(100% - 3rem, 75rem); }
   .solutions-grid { grid-template-columns: minmax(0, 1fr); }
   .topic-grid, .gallery-grid, .document-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero::after { background: linear-gradient(90deg, #071019f0 0%, #071019bb 52%, #07101955 100%); }
