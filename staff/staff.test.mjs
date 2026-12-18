@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { dashboardIdentity, digest, hashPassword, seconds } from './auth.mjs';
 import { handleStaff } from './http.mjs';
+import { adminPortal, portalHome, portalResponse, staffPortal } from './session-controls.mjs';
 import { handleMaterialHandling } from '../ops/http.mjs';
 import { createRequest, listRequests, updateRequest, archiveRequest } from '../sales/service.mjs';
 
@@ -11,6 +12,27 @@ const base = 'https://staff.example.test';
 const legacyOwnerHeaders = { 'oai-authenticated-user-id': 'owner-test', 'oai-authenticated-user-email': 'tommy@camenia.com' };
 const temporary = 'Sementara-lokal-15!';
 const replacement = 'Rahasia-pengganti-26!';
+
+test('staff and Super Admin sessions go to their own portals', async () => {
+  const staff = { kind: 'staff', mustChange: true };
+  const admin = { kind: 'super-admin' };
+  const markup = '<main><!-- session-control --></main>';
+  for (const [identity, home, other] of [[staff, staffPortal, adminPortal], [admin, adminPortal, staffPortal]]) {
+    assert.equal(portalHome(identity), home);
+    const response = portalResponse(markup, identity, home);
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /action="\/internal\/staff\/logout"/);
+    const redirected = portalResponse(markup, identity, other);
+    assert.equal(redirected.status, 302);
+    assert.equal(redirected.headers.get('location'), home);
+    assert.match(redirected.headers.get('cache-control'), /no-store/);
+  }
+  for (const path of [staffPortal, adminPortal]) {
+    const page = portalResponse(markup, null, path);
+    assert.equal(page.status, 200);
+    assert.doesNotMatch(await page.text(), /Keluar/);
+  }
+});
 
 function dbFixture(t) {
   const sqlite = new DatabaseSync(':memory:');

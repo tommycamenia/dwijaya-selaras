@@ -26,31 +26,7 @@
         <label>Password<input required type="password" name="password" autocomplete="current-password" maxlength="128"></label>
         <button type="submit">Masuk</button>
       </form>
-      <details id="admin-signin">
-        <summary>Masuk sebagai Super Admin</summary>
-        <form id="admin-login" class="staff-fields">
-          <label>Email kerja<input required type="email" name="email" autocomplete="username" maxlength="254"></label>
-          <label>Password<input required type="password" name="password" autocomplete="current-password" maxlength="128"></label>
-          <button type="submit">Masuk sebagai Super Admin</button>
-        </form>
-        <details>
-          <summary>Pulihkan akun Super Admin</summary>
-          <p>Gunakan salah satu kode cadangan yang disimpan saat aktivasi untuk mengganti password.</p>
-          <form id="admin-recover" class="staff-fields">
-            <label>Email kerja<input required type="email" name="email" autocomplete="username" maxlength="254"></label>
-            <label>Kode pemulihan<input required name="recoveryCode" autocomplete="off" spellcheck="false" maxlength="27"></label>
-            <label>Password baru<input required type="password" name="password" autocomplete="new-password" minlength="15" maxlength="128"></label>
-            <label>Konfirmasi password baru<input required type="password" name="confirmation" autocomplete="new-password" minlength="15" maxlength="128"></label>
-            <button type="submit">Ganti password Super Admin</button>
-          </form>
-        </details>
-      </details>
-    </section>
-    <section id="admin-backup" hidden aria-labelledby="admin-backup-title">
-      <h2 id="admin-backup-title">Simpan kode pemulihan</h2>
-      <p>Simpan kode ini di tempat aman sebelum menutup halaman. Setiap pemulihan mengganti seluruh kode lama.</p>
-      <ul id="admin-recovery-codes" class="recovery-codes"></ul>
-      <button type="button" id="admin-backup-done">Saya sudah menyimpan kode</button>
+      <p><a href="/internal/admin">Buka Portal Super Admin</a></p>
     </section>
     <section id="change" hidden>
       <h2>Ganti password sebelum melanjutkan</h2>
@@ -70,27 +46,6 @@
         <a id="mh-link" href="/internal/material-handling" hidden>Material Handling</a>
       </nav>
       <p id="no-dashboard" hidden>Dashboard untuk penugasan ini belum tersedia.</p>
-    </section>
-    <section id="admin" hidden>
-      <h2>Super Admin</h2>
-      <div class="staff-grid">
-        <div>
-          <h3>Daftarkan staf</h3>
-          <form id="create" class="staff-fields">
-            <label>Nama lengkap<input required name="name" autocomplete="off" maxlength="120"></label>
-            <label>Email kerja<input required name="email" type="email" autocomplete="off" maxlength="254"></label>
-            <label>Password sementara<input required type="password" name="password" minlength="15" maxlength="128" autocomplete="new-password"></label>
-            <p>Password sementara minimal 15 karakter dan berlaku 24 jam.</p>
-            <fieldset id="assignments"><legend>Penugasan role dan divisi</legend></fieldset>
-            <button type="button" id="add-assignment">Tambah penugasan</button>
-            <button type="submit">Daftarkan staf</button>
-          </form>
-        </div>
-        <div>
-          <h3>Akun staf</h3>
-          <div id="accounts"></div>
-        </div>
-      </div>
     </section>
   </main>
 </body>

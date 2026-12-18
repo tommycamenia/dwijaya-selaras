@@ -51,7 +51,7 @@ Versi awal mencakup satu gudang dan satu SKU per RFQ. Laporan pimpinan menggunak
 
 ## Portal staf dan Super Admin
 
-Portal berada di `/internal/staff`. Super Admin mengelola akun staf melalui Portal Staf. Nama boleh sama, sedangkan email kerja perlu unik. Satu akun dapat memiliki beberapa penugasan role dan divisi. Password awal atau hasil reset berlaku 24 jam, minimal 15 karakter, dan wajib diganti sebelum staf membuka dashboard. Super Admin menyampaikan password sementara melalui saluran internal yang privat.
+Staf masuk di `/internal/staff`. Super Admin mengelola akun staf melalui portal terpisah di `/internal/admin`. Nama boleh sama, sedangkan email kerja perlu unik. Satu akun dapat memiliki beberapa penugasan role dan divisi. Password awal atau hasil reset berlaku 24 jam, minimal 15 karakter, dan wajib diganti sebelum staf membuka dashboard. Super Admin menyampaikan password sementara melalui saluran internal yang privat.
 
 Sales melihat permintaan untuk divisi yang ditugaskan. Material Handling membutuhkan penugasan pada divisi Material Handling. Role Sales dapat membuat pesanan. Gudang menangani stok, penerimaan, dan pengiriman. Pembelian mengelola pemasok dan PO. Keuangan menangani tagihan dan pembayaran. Pimpinan dapat membuka ringkasan laporan. Role operasional Water Technology dan Landscape tersedia sebagai penugasan untuk tahapan pengembangan berikutnya.
 
@@ -59,6 +59,6 @@ Migrasi `0004_staff_accounts.sql` menambahkan akun, penugasan, sesi, pembatasan 
 
 ### Login Super Admin dengan email kerja
 
-Untuk masuk, pilih **Masuk sebagai Super Admin**, lalu isi email kerja dan password.
+Buka `/internal/admin` dan isi email kerja serta password.
 
 Simpan delapan kode cadangan dari aktivasi atau pemulihan terakhir. Jika lupa password, gunakan **Pulihkan akun Super Admin** dengan email kerja, salah satu kode cadangan, dan password baru. Pemulihan mencabut sesi yang masih aktif serta mengganti semua kode cadangan.

@@ -9,5 +9,8 @@ await mkdir(materialHandling, { recursive: true });
 // Only the authenticated Worker route serves the dashboard HTML.
 await rm(`${materialHandling}/index.html`, { force: true });
 await Promise.all(['workspace.css', 'workspace.js'].map((file) => cp(`ops/${file}`, `${materialHandling}/${file}`)));
-await mkdir('public/internal/staff', { recursive: true });
-await Promise.all(['portal.css', 'portal.js'].map((file) => cp(`staff/${file}`, `public/internal/staff/${file}`)));
+await Promise.all(['staff', 'admin'].map((portal) => mkdir(`public/internal/${portal}`, { recursive: true })));
+await Promise.all([
+  ...['portal.css', 'portal.js', 'portal-common.js'].map((file) => cp(`staff/${file}`, `public/internal/staff/${file}`)),
+  cp('staff/admin.js', 'public/internal/admin/admin.js'),
+]);
