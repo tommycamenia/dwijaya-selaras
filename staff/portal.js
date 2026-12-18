@@ -113,12 +113,11 @@ function accountEditor(account) {
 }
 
 async function load() {
-  for (const id of ['signin', 'change', 'workspaces', 'admin', 'switch-account']) $(id).hidden = true;
+  for (const id of ['signin', 'change', 'workspaces', 'admin']) $(id).hidden = true;
   const response = await fetch(endpoint);
   if (response.status === 403) { $('signin').hidden = false; return; }
   if (!response.ok) throw new Error('Portal belum dapat dimuat.');
   const user = await response.json();
-  $('switch-account').hidden = user.owner;
   if (user.mustChange) { $('change').hidden = false; return; }
   $('workspaces').hidden = false;
   $('profile').textContent = user.name || user.email;
@@ -143,7 +142,7 @@ function bindForm(form, send) {
 }
 const onForm = (id, send) => bindForm($(id), send);
 
-onForm('login', async (data, form) => { await request('login', data); form.reset(); await load(); });
+onForm('login', async data => { await request('login', data); location.reload(); });
 onForm('change-password', async (data, form) => {
   if (data.password !== data.confirmation) throw new Error('Konfirmasi password belum sama.');
   await request('change-password', { password: data.password, currentPassword: data.currentPassword });
@@ -159,9 +158,5 @@ onForm('create', async (data, form) => {
   await loadAccounts();
 });
 $('add-assignment').addEventListener('click', () => addAssignment());
-$('logout').addEventListener('click', async () => {
-  try { await request('logout'); notice('Sesi staf sudah berakhir.'); await load(); }
-  catch (error) { notice(error.message); }
-});
 addAssignment();
 load().then(() => notice('')).catch(error => notice(error.message));

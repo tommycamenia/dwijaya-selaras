@@ -34,6 +34,13 @@ export const sessionCookie = (token = '', age = sessionLifetime) =>
 export function readToken(request) {
   return (request.headers.get('cookie') ?? '').match(new RegExp('(?:^|;\\s*)' + cookieName + '=([a-f0-9]{64})(?:;|$)'))?.[1];
 }
+
+export async function endStaffSession(request, db) {
+  const token = readToken(request);
+  if (token) await db.prepare('DELETE FROM staff_sessions WHERE token_hash=?').bind(digest(token)).run();
+  return sessionCookie('', 0);
+}
+
 const one = async statement => (await statement.all()).results[0];
 export { one };
 

@@ -10,11 +10,15 @@
   <script type="module" src="/internal/staff/portal.js"></script>
 </head>
 <body>
-  <header class="top"><div class="shell top-inner"><strong>Dwijaya Selaras</strong><span>Portal staf</span></div></header>
+  <header class="top">
+    <div class="shell top-inner">
+      <strong>Dwijaya Selaras</strong>
+      <div class="session-actions"><span>Portal staf</span><!-- session-control --></div>
+    </div>
+  </header>
   <main class="shell">
     <h1>Portal staf</h1>
     <p id="notice" role="status">Memeriksa sesi…</p>
-    <p id="switch-account" hidden><button type="button" id="logout">Keluar dari sesi staf</button></p>
     <section id="signin" hidden>
       <h2>Masuk sebagai staf</h2>
       <form id="login" class="staff-fields">

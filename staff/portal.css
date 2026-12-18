@@ -4,4 +4,3 @@
 .staff-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.5rem 0}
 .staff-row button{grid-column:1 / -1}
 fieldset{min-width:0;border:1px solid var(--line);border-radius:.35rem}
-#switch-account{margin-block:.7rem}

@@ -1,5 +1,5 @@
 import { divisions, isOwner, roles, canSell, materialPermissions } from './access.mjs';
-import { dashboardIdentity, digest, hashPassword, newToken, one, passwordValid, readToken,
+import { dashboardIdentity, digest, endStaffSession, hashPassword, newToken, one, passwordValid, readToken,
   seconds, sessionCookie, sessionLifetime, staffIdentity, temporaryLifetime, verifyPassword } from './auth.mjs';
 
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), {
@@ -174,9 +174,7 @@ export async function handleStaff(request, db, now = seconds()) {
   if (input.action === 'login') return login(db, request, input, now);
   if (input.action === 'change-password') return replaceTemporaryPassword(db, request, input, now);
   if (input.action === 'logout') {
-    const token = readToken(request);
-    if (token) await db.prepare('DELETE FROM staff_sessions WHERE token_hash=?').bind(digest(token)).run();
-    return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0) });
+    return json({ ok: true }, 200, { 'set-cookie': await endStaffSession(request, db) });
   }
   const actor = await dashboardIdentity(request, db);
   if (!isOwner(actor)) return failure('forbidden', 403);
