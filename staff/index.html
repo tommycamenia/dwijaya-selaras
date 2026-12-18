@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Portal Staf | Dwijaya Selaras</title>
+  <link rel="stylesheet" href="/internal/material-handling/workspace.css">
+  <link rel="stylesheet" href="/internal/staff/portal.css">
+  <script type="module" src="/internal/staff/portal.js"></script>
+</head>
+<body>
+  <header class="top"><div class="shell top-inner"><strong>Dwijaya Selaras</strong><span>Portal staf</span></div></header>
+  <main class="shell">
+    <h1>Portal staf</h1>
+    <p id="notice" role="status">Memeriksa sesi…</p>
+    <p id="switch-account" hidden><button type="button" id="logout">Keluar dari sesi staf</button></p>
+    <section id="signin" hidden>
+      <h2>Masuk sebagai staf</h2>
+      <form id="login" class="staff-fields">
+        <label>Email kerja<input required type="email" name="email" autocomplete="username" maxlength="254"></label>
+        <label>Password<input required type="password" name="password" autocomplete="current-password" maxlength="128"></label>
+        <button type="submit">Masuk</button>
+      </form>
+      <a href="/signin-with-chatgpt?return_to=%2Finternal%2Fstaff" target="_top">Masuk sebagai owner dengan ChatGPT</a>
+    </section>
+    <section id="change" hidden>
+      <h2>Ganti password sebelum melanjutkan</h2>
+      <form id="change-password" class="staff-fields">
+        <label>Password sementara<input required type="password" name="currentPassword" autocomplete="current-password" maxlength="128"></label>
+        <label>Password baru<input required type="password" name="password" minlength="15" maxlength="128" autocomplete="new-password"></label>
+        <label>Konfirmasi password baru<input required type="password" name="confirmation" minlength="15" maxlength="128" autocomplete="new-password"></label>
+        <button type="submit">Simpan password baru</button>
+      </form>
+    </section>
+    <section id="workspaces" hidden>
+      <h2>Dashboard Anda</h2>
+      <p id="profile"></p>
+      <p id="assignments-summary"></p>
+      <nav id="dashboard-links" aria-label="Dashboard yang tersedia">
+        <a id="sales-link" href="/sales/dashboard" hidden>Sales</a>
+        <a id="mh-link" href="/internal/material-handling" hidden>Material Handling</a>
+      </nav>
+      <p id="no-dashboard" hidden>Dashboard untuk penugasan ini belum tersedia.</p>
+    </section>
+    <section id="admin" hidden>
+      <h2>Super Admin</h2>
+      <div class="staff-grid">
+        <div>
+          <h3>Daftarkan staf</h3>
+          <form id="create" class="staff-fields">
+            <label>Nama lengkap<input required name="name" autocomplete="off" maxlength="120"></label>
+            <label>Email kerja<input required name="email" type="email" autocomplete="off" maxlength="254"></label>
+            <label>Password sementara<input required type="password" name="password" minlength="15" maxlength="128" autocomplete="new-password"></label>
+            <p>Password sementara minimal 15 karakter dan berlaku 24 jam.</p>
+            <fieldset id="assignments"><legend>Penugasan role dan divisi</legend></fieldset>
+            <button type="button" id="add-assignment">Tambah penugasan</button>
+            <button type="submit">Daftarkan staf</button>
+          </form>
+        </div>
+        <div>
+          <h3>Akun staf</h3>
+          <div id="accounts"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

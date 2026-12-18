@@ -32,7 +32,7 @@ Build menyediakan halaman pengalihan HTML untuk 15 alamat utama situs lama, misa
 
 ## Dashboard sales
 
-Formulir kontak dan formulir suku cadang (`/sales/rfq.html`) mengirim permintaan ke API GPT Site dan menampilkan nomor referensi setelah penyimpanan berhasil. Dashboard tersedia pada `/sales/dashboard.html` di GPT Site, dengan akses awal terbatas ke akun ChatGPT `tommy@camenia.com`. Data disimpan bersama dalam D1; halaman GitHub Pages memakai API GPT Site yang sama. Daftar menampilkan hingga 200 permintaan terbaru dan 20 aktivitas terbaru per permintaan. Nomor WhatsApp masih kosong sampai dikonfirmasi.
+Formulir kontak dan formulir suku cadang (`/sales/rfq.html`) mengirim permintaan ke API GPT Site dan menampilkan nomor referensi setelah penyimpanan berhasil. Dashboard berada di `/sales/dashboard` pada GPT Site. Owner melihat semua divisi, sementara akses staf Sales mengikuti penugasan divisi. Data disimpan bersama dalam D1; halaman GitHub Pages memakai API GPT Site yang sama. Daftar menampilkan hingga 200 permintaan terbaru dan 20 aktivitas terbaru per permintaan. Nomor WhatsApp masih kosong sampai dikonfirmasi.
 
 Dashboard mencatat PIC, status, penawaran, jadwal dan hasil tindak lanjut, keputusan pelanggan, serta riwayat pembaruan. Status penawaran **ditandai terkirim** hanya mencatat status; penawaran harus dikirim kepada pelanggan melalui saluran lain. Tombol arsip mengeluarkan permintaan dari daftar aktif tanpa menghapus data dari database.
 
@@ -40,7 +40,7 @@ Situs GPT dibangun sebagai Worker: jalankan `node scripts/prepare-sales-public.m
 
 ## Ruang kerja Material Handling
 
-Buka **Dashboard Sales → Buka ruang kerja Material Handling** pada hosting GPT Sites. API internal memakai akses owner yang sama dengan Dashboard Sales. Migrasi `0003_material_handling.sql` menambahkan data operasional pada binding D1 yang sudah ada.
+Buka **Portal staf → Material Handling** untuk masuk ke ruang kerja. Migrasi `0003_material_handling.sql` menambahkan data operasional pada binding D1 yang sudah ada.
 
 1. Daftarkan SKU dan pemasok. Catat barang masuk dengan referensi gudang.
 2. Di Dashboard Sales, tandai penawaran RFQ suku cadang sebagai terkirim dan diterima pelanggan. Buat pesanan untuk SKU yang sesuai dari ruang kerja Material Handling.
@@ -48,4 +48,12 @@ Buka **Dashboard Sales → Buka ruang kerja Material Handling** pada hosting GPT
 4. Terbitkan tagihan setelah seluruh barang dikirim. Catat pembayaran dan lihat sisa piutang serta laporan bulanan.
 
 Versi awal mencakup satu gudang dan satu SKU per RFQ. Laporan pimpinan menggunakan periode WIB untuk pesanan, tagihan, dan pembayaran. Stok serta piutang menunjukkan posisi terkini. Jalankan `node --test sales/sales.test.mjs ops/workspace.test.mjs` untuk menguji alur dengan SQLite lokal.
+
+## Portal staf dan Super Admin
+
+Portal berada di `/internal/staff`. Owner memakai tombol **Masuk sebagai owner dengan ChatGPT** untuk mengelola akun staf. Nama boleh sama, sedangkan email kerja perlu unik. Satu akun dapat memiliki beberapa penugasan role dan divisi. Password awal atau hasil reset berlaku 24 jam, minimal 15 karakter, dan wajib diganti sebelum staf membuka dashboard. Super Admin menyampaikan password sementara melalui saluran internal yang privat.
+
+Sales melihat permintaan untuk divisi yang ditugaskan. Material Handling membutuhkan penugasan pada divisi Material Handling. Role Sales dapat membuat pesanan. Gudang menangani stok, penerimaan, dan pengiriman. Pembelian mengelola pemasok dan PO. Keuangan menangani tagihan dan pembayaran. Pimpinan dapat membuka ringkasan laporan. Role operasional Water Technology dan Landscape tersedia sebagai penugasan untuk tahapan pengembangan berikutnya.
+
+Migrasi `0004_staff_accounts.sql` menambahkan akun, penugasan, sesi, pembatasan percobaan login, dan log audit. Jalankan `node --test sales/sales.test.mjs ops/workspace.test.mjs staff/staff.test.mjs` untuk uji lokal.
 

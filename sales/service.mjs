@@ -1,11 +1,11 @@
 import { validateRequest } from './request-validation.mjs';
+import { isOwner, salesDivisions } from '../staff/access.mjs';
 
 // Identity must come from the hosting platform's verified request headers, never JSON.
-const ownerEmail = 'tommy@camenia.com';
 const statuses = new Set(['new', 'processing', 'quoted', 'closed']);
-export function authorized(identity) {
-  return Boolean(identity?.id && identity?.email?.toLowerCase() === ownerEmail);
-}
+export { isOwner as authorized };
+const scope = identity => isOwner(identity) ? null : JSON.stringify(salesDivisions(identity));
+const byDivision = "(? IS NULL OR topic IN (SELECT value FROM json_each(?)))";
 
 export async function createRequest(db, input, { id = crypto.randomUUID(), now = new Date().toISOString() } = {}) {
   const result = validateRequest(input);
@@ -17,23 +17,29 @@ export async function createRequest(db, input, { id = crypto.randomUUID(), now =
 }
 
 export async function listRequests(db, identity) {
-  if (!authorized(identity)) return { error: 'forbidden' };
-  const result = await db.prepare('SELECT * FROM sales_requests WHERE NOT EXISTS (SELECT 1 FROM archived_requests WHERE request_id = sales_requests.id) ORDER BY created_at DESC LIMIT 200').all();
-  const events = await db.prepare('SELECT request_id, created_at, description FROM sales_events ORDER BY created_at DESC LIMIT 2000').all();
+  const allowed = scope(identity);
+  if (allowed === '[]') return { error: 'forbidden' };
+  const result = await db.prepare(`SELECT * FROM sales_requests WHERE ${byDivision} AND NOT EXISTS (SELECT 1 FROM archived_requests WHERE request_id = sales_requests.id) ORDER BY created_at DESC LIMIT 200`).bind(allowed, allowed).all();
+  const events = await db.prepare(`SELECT request_id, sales_events.created_at, description FROM sales_events
+    JOIN sales_requests ON sales_requests.id=sales_events.request_id WHERE ${byDivision}
+    ORDER BY sales_events.created_at DESC LIMIT 2000`).bind(allowed, allowed).all();
   const byRequest = new Map();
   for (const event of events.results) { const list = byRequest.get(event.request_id) || []; if (list.length < 20) list.push(event); byRequest.set(event.request_id, list); }
   return { requests: result.results.map((record) => ({ ...record, events: byRequest.get(record.id) || [] })) };
 }
 
 export async function archiveRequest(db, identity, id, now = new Date().toISOString()) {
-  if (!authorized(identity)) return { error: 'forbidden' };
+  const allowed = scope(identity);
+  if (allowed === '[]') return { error: 'forbidden' };
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return { error: 'invalid_fields' };
-  const result = await db.prepare('INSERT OR IGNORE INTO archived_requests (request_id, archived_at) SELECT id, ? FROM sales_requests WHERE id = ?').bind(now, id).run();
+  const result = await db.prepare(`INSERT OR IGNORE INTO archived_requests (request_id, archived_at)
+    SELECT id, ? FROM sales_requests WHERE id = ? AND ${byDivision}`).bind(now, id, allowed, allowed).run();
   return result.meta?.changes ? { ok: true } : { error: 'not_found' };
 }
 
 export async function updateRequest(db, identity, id, input, now = new Date().toISOString()) {
-  if (!authorized(identity)) return { error: 'forbidden' };
+  const allowed = scope(identity);
+  if (allowed === '[]') return { error: 'forbidden' };
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id) || !input || typeof input !== 'object' ||
       !statuses.has(input.status) || typeof input.assignee !== 'string' || input.assignee.length > 100 ||
       typeof input.follow_up !== 'string' || input.follow_up.length > 4000) return { error: 'invalid_fields' };
@@ -48,12 +54,13 @@ export async function updateRequest(db, identity, id, input, now = new Date().to
     if (workflow.quote_state !== 'none' && (!workflow.quote_number.trim() || workflow.quote_amount < 1)) return { error: 'invalid_fields' };
   }
   const statement = workflow
-    ? db.prepare('UPDATE sales_requests SET status=?, assignee=?, follow_up=?, updated_at=?, quote_number=?, quote_amount=?, quote_note=?, quote_state=?, follow_up_date=?, follow_up_result=?, outcome=? WHERE id=?')
-      .bind(input.status, input.assignee.trim(), input.follow_up.trim(), now, workflow.quote_number.trim(), workflow.quote_amount, workflow.quote_note.trim(), workflow.quote_state, workflow.follow_up_date, workflow.follow_up_result.trim(), workflow.outcome, id)
-    : db.prepare('UPDATE sales_requests SET status = ?, assignee = ?, follow_up = ?, updated_at = ? WHERE id = ?')
-      .bind(input.status, input.assignee.trim(), input.follow_up.trim(), now, id);
-  const event = db.prepare('INSERT INTO sales_events (id, request_id, created_at, description) SELECT ?, id, ?, ? FROM sales_requests WHERE id = ?')
-    .bind(crypto.randomUUID(), now, workflow ? 'Penawaran atau tindak lanjut diperbarui' : 'Status atau tindak lanjut diperbarui', id);
+    ? db.prepare(`UPDATE sales_requests SET status=?, assignee=?, follow_up=?, updated_at=?, quote_number=?, quote_amount=?, quote_note=?, quote_state=?, follow_up_date=?, follow_up_result=?, outcome=? WHERE id=? AND ${byDivision}`)
+      .bind(input.status, input.assignee.trim(), input.follow_up.trim(), now, workflow.quote_number.trim(), workflow.quote_amount, workflow.quote_note.trim(), workflow.quote_state, workflow.follow_up_date, workflow.follow_up_result.trim(), workflow.outcome, id, allowed, allowed)
+    : db.prepare(`UPDATE sales_requests SET status = ?, assignee = ?, follow_up = ?, updated_at = ? WHERE id = ? AND ${byDivision}`)
+      .bind(input.status, input.assignee.trim(), input.follow_up.trim(), now, id, allowed, allowed);
+  const event = db.prepare(`INSERT INTO sales_events (id, request_id, created_at, description)
+    SELECT ?, id, ?, ? FROM sales_requests WHERE id = ? AND ${byDivision}`)
+    .bind(crypto.randomUUID(), now, workflow ? 'Penawaran atau tindak lanjut diperbarui' : 'Status atau tindak lanjut diperbarui', id, allowed, allowed);
   const [result] = await db.batch([statement, event]);
   return result.meta?.changes ? { ok: true } : { error: 'not_found' };
 }

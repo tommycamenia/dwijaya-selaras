@@ -1,4 +1,4 @@
-import { authorized } from '../sales/service.mjs';
+import { materialPermissions } from '../staff/access.mjs';
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const sku = /^[A-Z0-9][A-Z0-9._-]{0,39}$/;
@@ -43,21 +43,14 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
 });
 
-export function readSiteIdentity(request) {
-  return {
-    id: request.headers.get('oai-authenticated-user-id'),
-    email: request.headers.get('oai-authenticated-user-email'),
-  };
-}
-
 export function materialHandlingPage(identity, markup) {
   const headers = { 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' };
-  if (!identity?.id) {
+  if (!identity?.id || identity.mustChange) {
     return new Response(null, {
-      status: 302, headers: { ...headers, location: '/signin-with-chatgpt?return_to=%2Finternal%2Fmaterial-handling' },
+      status: 302, headers: { ...headers, location: '/internal/staff' },
     });
   }
-  if (!authorized(identity)) return new Response('Akses dashboard khusus owner.', { status: 403, headers });
+  if (!materialPermissions(identity)) return new Response('Akses Material Handling tidak tersedia untuk penugasan Anda.', { status: 403, headers });
   return new Response(markup, { headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } });
 }
 
@@ -80,7 +73,7 @@ async function applyAction(db, actor, action, now) {
   }
 }
 
-async function workspace(db, month, today) {
+async function workspace(db, month, today, permission) {
   const queries = {
     requests: db.prepare(`SELECT r.id,r.name,r.company,r.part,r.quantity,r.quote_number,r.quote_amount,
       r.quote_state,r.outcome FROM sales_requests r WHERE r.topic='material-handling' AND r.kind='parts'
@@ -107,18 +100,26 @@ async function workspace(db, month, today) {
       (SELECT count(*) FROM mh_purchases WHERE received<quantity) open_purchases,
       (SELECT count(*) FROM mh_orders WHERE shipped<quantity) open_orders`).bind(month, today),
   };
-  const results = await db.batch(Object.values(queries));
-  const data = Object.fromEntries(Object.keys(queries).map((key, index) => [key, results[index].results]));
-  return { ...data, report: data.report[0], month };
+  const visible = Object.entries(queries).filter(([key]) => permission.owner || permission.views.includes(key));
+  const results = await db.batch(visible.map(([, query]) => query));
+  const data = Object.fromEntries(visible.map(([key], index) => [key, results[index].results]));
+  if (!permission.financial && data.orders) {
+    data.orders = data.orders.map(({ amount, ...order }) => order);
+  }
+  if (!permission.owner && !permission.purchaseCosts && data.purchases) {
+    data.purchases = data.purchases.map(({ unit_cost, ...purchase }) => purchase);
+  }
+  return { ...data, report: data.report?.[0], month, permissions: permission };
 }
 
 export async function handleMaterialHandling(request, db, identity, now = new Date().toISOString()) {
-  if (!authorized(identity)) return json({ error: 'forbidden' }, 403);
+  const permission = materialPermissions(identity);
+  if (!permission) return json({ error: 'forbidden' }, 403);
   const url = new URL(request.url);
   const today = new Date(Date.parse(now) + 7 * 3600000).toISOString().slice(0, 10);
   if (request.method === 'GET') {
     const month = url.searchParams.get('month') ?? today.slice(0, 7);
-    return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? json(await workspace(db, month, today)) : json({ error: 'invalid_month' }, 400);
+    return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? json(await workspace(db, month, today, permission)) : json({ error: 'invalid_month' }, 400);
   }
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
   if (request.headers.get('origin') !== url.origin) return json({ error: 'forbidden' }, 403);
@@ -131,5 +132,6 @@ export async function handleMaterialHandling(request, db, identity, now = new Da
   try { input = JSON.parse(body); } catch { return json({ error: 'invalid_request' }, 400); }
   const action = parseAction(input);
   if (!action) return json({ error: 'invalid_fields' }, 400);
+  if (!permission.owner && !permission.actions.includes(action.kind)) return json({ error: 'forbidden' }, 403);
   return applyAction(db, identity.id, action, now);
 }

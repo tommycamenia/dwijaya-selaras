@@ -10,7 +10,10 @@ function database() {
   sqlite.exec(readFileSync(new URL('../drizzle/0001_archived_requests.sql', import.meta.url), 'utf8'));
   sqlite.exec(readFileSync(new URL('../drizzle/0002_sales_workspace.sql', import.meta.url), 'utf8'));
   return { async batch(statements) { return Promise.all(statements.map((statement) => statement.run())); }, prepare(query) { return {
-    bind(...args) { return { run: async () => ({ meta: { changes: Number(sqlite.prepare(query).run(...args).changes) } }) }; },
+    bind(...args) { return {
+      run: async () => ({ meta: { changes: Number(sqlite.prepare(query).run(...args).changes) } }),
+      all: async () => ({ results: sqlite.prepare(query).all(...args) }),
+    }; },
     all: async () => ({ results: sqlite.prepare(query).all() }),
   }; } };
 }

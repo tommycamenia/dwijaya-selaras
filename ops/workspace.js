@@ -9,7 +9,7 @@ const labels = {
   receive: 'Terima barang PO', ship: 'Catat pengiriman', invoice: 'Terbitkan tagihan', payment: 'Catat pembayaran',
 };
 const errors = {
-  forbidden: 'Masuk dengan akun yang memiliki akses Material Handling.',
+  forbidden: 'Akun ini tidak diizinkan melakukan tindakan tersebut.',
   mh_item_missing: 'SKU belum terdaftar.', mh_quote_required: 'Penawaran harus berstatus terkirim dan diterima pelanggan.',
   mh_cannot_reserve: 'Jumlah melebihi stok tersedia atau kebutuhan pesanan.',
   mh_cannot_ship: 'Jumlah kiriman melebihi stok yang direservasi.',
@@ -47,7 +47,7 @@ const date = label => control('date', label, 'date');
 const money = (name, label, max = 999999999999) => control(name, label, 'number', { min: 1, max, step: 1 });
 const pick = (name, label, options) => ({ name, label, options });
 
-function action(kind, target, inputs) {
+function actionForm(kind, target, inputs) {
   const details = element('details');
   details.append(element('summary', labels[kind]));
   const form = element('form');
@@ -100,14 +100,23 @@ function action(kind, target, inputs) {
 }
 
 function render(data) {
-  const { report, month, items, suppliers } = data;
+  const { report, month, items = [], suppliers = [], permissions } = data;
+  const action = (kind, target, fields) => permissions.owner || permissions.actions.includes(kind)
+    ? actionForm(kind, target, fields) : null;
+  for (const [section, field] of Object.entries({
+    laporan: 'report', penawaran: 'requests', pesanan: 'orders', stok: 'items',
+    pembelian: 'purchases', tagihan: 'invoices', aktivitas: 'activity',
+  })) {
+    $(section).hidden = !Object.hasOwn(data, field);
+    document.querySelector(`#workspace nav a[href="#${section}"]`).hidden = $(section).hidden;
+  }
   $('month').value = month;
-  const metrics = [
+  const metrics = report ? [
     ['Nilai pesanan', rupiah.format(report.orders)], ['Tagihan terbit', rupiah.format(report.billed)],
     ['Pembayaran diterima', rupiah.format(report.collected)], ['Piutang terbuka', rupiah.format(report.receivables)],
     ['Piutang lewat jatuh tempo', rupiah.format(report.overdue)], ['SKU di batas minimum', report.low_stock],
     ['Pesanan belum selesai dikirim', report.open_orders], ['PO belum lengkap', report.open_purchases],
-  ];
+  ] : [];
   $('metrics').replaceChildren(...metrics.map(([name, value]) => {
     const metric = element('div', name, { class: 'metric' });
     metric.append(element('strong', value));
@@ -118,22 +127,22 @@ function render(data) {
     control('sku', 'SKU', 'text', { maxlength: 40, pattern: '[A-Za-z0-9][A-Za-z0-9._\\-]{0,39}' }),
     control('name', 'Nama barang', 'text', { maxlength: 120 }),
     control('minimum', 'Stok minimum', 'number', { min: 0, max: 100000, step: 1, value: 0 }),
-  ]));
+  ]) ?? '');
   $('supplier-form').replaceChildren(action('supplier', '', [
     control('name', 'Nama pemasok', 'text', { maxlength: 120 }),
     { ...control('contact', 'Kontak pemasok', 'text', { maxlength: 200 }), optional: true },
-  ]));
-  renderList('requests', data.requests, row => {
+  ]) ?? '');
+  renderList('requests', data.requests ?? [], row => {
     const ready = row.quote_state === 'sent' && row.outcome === 'won';
     return card(row.company || row.name,
       row.part + ' · ' + row.quantity + ' unit · ' + (ready ? row.quote_number + ' · ' + rupiah.format(row.quote_amount) : 'Menunggu penawaran diterima'),
       ready && items.length ? action('order', row.id, [pick('sku', 'SKU barang', items.map(item => [item.sku, item.sku + ' · ' + item.name]))]) : null);
   });
   const itemBySku = new Map(items.map(item => [item.sku, item]));
-  renderList('orders', data.orders, row => {
+  renderList('orders', data.orders ?? [], row => {
     const stock = itemBySku.get(row.sku);
     const missing = row.quantity - row.shipped - row.reserved;
-    const reservable = Math.min(missing, stock.on_hand - stock.reserved, 100000);
+    const reservable = stock ? Math.min(missing, stock.on_hand - stock.reserved, 100000) : 0;
     const procure = Math.min(missing - row.inbound, 100000);
     const done = row.shipped === row.quantity;
     return card(row.quote_number + ' · ' + row.customer,
@@ -150,13 +159,14 @@ function render(data) {
   renderList('items', items, row => card(row.sku + ' · ' + row.name,
     'Fisik ' + row.on_hand + ' · Reservasi ' + row.reserved + ' · Tersedia ' + (row.on_hand - row.reserved) + ' · Minimum ' + row.minimum,
     action('stock_in', row.sku, [quantity(100000), reference('Referensi barang masuk')])));
-  renderList('purchases', data.purchases, row => card(row.reference + ' · ' + row.supplier,
-    row.sku + ' · Diterima ' + row.received + '/' + row.quantity + ' · Estimasi ' + row.expected_on + ' · ' + rupiah.format(row.unit_cost) + '/unit',
+  renderList('purchases', data.purchases ?? [], row => card(row.reference + ' · ' + row.supplier,
+    row.sku + ' · Diterima ' + row.received + '/' + row.quantity + ' · Estimasi ' + row.expected_on +
+      (row.unit_cost == null ? '' : ' · ' + rupiah.format(row.unit_cost) + '/unit'),
     row.received < row.quantity && action('receive', row.id, [quantity(Math.min(row.quantity - row.received, 100000)), reference('Referensi penerimaan')])));
-  renderList('invoices', data.invoices, row => card(row.reference + ' · ' + row.customer,
+  renderList('invoices', data.invoices ?? [], row => card(row.reference + ' · ' + row.customer,
     'Tagihan ' + rupiah.format(row.amount) + ' · Terbayar ' + rupiah.format(row.paid) + ' · Jatuh tempo ' + row.due_on,
     row.paid < row.amount && action('payment', row.id, [money('amount', 'Jumlah dibayar', row.amount - row.paid), reference('Referensi pembayaran')])));
-  renderList('activity', data.activity, row => {
+  renderList('activity', data.activity ?? [], row => {
     const info = JSON.parse(row.payload);
     return card(labels[row.kind], [
       info.reference, info.sku || row.target, info.quantity && info.quantity + ' unit',

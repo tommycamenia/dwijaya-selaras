@@ -102,7 +102,7 @@ test('akses dan validasi workspace diterapkan dari sisi server', async t => {
   const { get, send } = fixture(t);
   const guestPage = materialHandlingPage(null, '<h1>Material Handling</h1>');
   assert.equal(guestPage.status, 302);
-  assert.match(guestPage.headers.get('location'), /^\/signin-with-chatgpt\?/);
+  assert.equal(guestPage.headers.get('location'), '/internal/staff');
   assert.equal(materialHandlingPage({ id: 'other', email: 'staf@example.test' }, 'private').status, 403);
   const ownerPage = materialHandlingPage(owner, '<h1>Material Handling</h1>');
   assert.equal(await ownerPage.text(), '<h1>Material Handling</h1>');
