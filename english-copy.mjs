@@ -106,7 +106,6 @@ export const english = Object.freeze({
   "Hoist elektrik dengan rantai untuk pemindahan material.": "Electric chain hoists for moving materials.",
   "Hoist elektrik dengan tali baja untuk pekerjaan pengangkatan industri.": "Electric wire rope hoists for industrial lifting.",
   "Hubungi Kami": "Contact Us",
-  "Login Staf": "Staff Login",
   "Hubungi kami": "Contact us",
   "Ikhtisar Material Handling": "Material Handling Overview",
   "Ikhtisar Water Technology": "Water Technology Overview",
