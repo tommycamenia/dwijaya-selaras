@@ -1,29 +1,74 @@
 const container = document.querySelector('#requests');
 const notice = document.querySelector('#notice');
 const search = document.querySelector('#search');
-const metrics = document.createElement('p'); metrics.setAttribute('role', 'status');
-const agenda = document.createElement('section'); agenda.setAttribute('aria-label', 'Agenda tindak lanjut');
+const metrics = document.querySelector('#sales-metrics');
+const agenda = document.querySelector('#agenda-items');
+const count = document.querySelector('#sales-count');
 const filter = document.createElement('select'); filter.setAttribute('aria-label', 'Filter status');
-for (const [value, label] of Object.entries({ all: 'Semua status', new: 'Baru', processing: 'Diproses', quoted: 'Penawaran', closed: 'Selesai' })) { const o = document.createElement('option'); o.value = value; o.textContent = label; filter.append(o); }
-container.before(metrics, agenda, filter);
+for (const [value, label] of Object.entries({ all: 'Semua status', new: 'Baru', processing: 'Diproses', quoted: 'Penawaran', closed: 'Selesai' })) {
+  const option = document.createElement('option');
+  option.value = value;
+  option.textContent = label;
+  filter.append(option);
+}
+document.querySelector('#sales-filters').append(field('Status', filter));
 let requests = [];
 const labels = { new: 'Baru', processing: 'Diproses', quoted: 'Penawaran', closed: 'Selesai' };
 function element(tag, text) { const node = document.createElement(tag); if (text != null) node.textContent = text; return node; }
 function field(label, control) { const wrapper = element('label', label); wrapper.append(control); return wrapper; }
+function summary() {
+  const due = requests.filter(r => r.follow_up_date && !r.follow_up_result && !r.outcome)
+    .sort((a, b) => a.follow_up_date.localeCompare(b.follow_up_date));
+  const cards = [
+    ['Total RFQ', requests.length], ['Baru', requests.filter(r => r.status === 'new').length],
+    ['Penawaran aktif', requests.filter(r => r.quote_state === 'sent' && !r.outcome).length], ['Tindak lanjut', due.length],
+  ];
+  metrics.replaceChildren(...cards.map(([label, value]) => {
+    const metric = element('div', label);
+    metric.className = 'metric';
+    metric.append(element('strong', value));
+    return metric;
+  }));
+  agenda.replaceChildren();
+  if (!due.length) agenda.append(element('p', 'Belum ada jadwal tindak lanjut.'));
+  else {
+    const list = element('ul');
+    for (const item of due) list.append(element('li', `${item.follow_up_date} · ${item.company || item.name} · ${item.follow_up || 'Tindak lanjut'}`));
+    agenda.append(list);
+  }
+}
+
+function displayStatus(record, badge) {
+  const label = record.outcome === 'won' ? 'Diterima' : record.outcome === 'lost' ? 'Tidak lanjut' : labels[record.status] ?? record.status;
+  badge.textContent = label;
+  badge.dataset.status = record.outcome || record.status;
+}
+
 function render() {
   container.replaceChildren();
+  summary();
   const query = search.value.trim().toLocaleLowerCase();
-  const due = requests.filter((r) => r.follow_up_date && !r.follow_up_result && !r.outcome).sort((a,b) => a.follow_up_date.localeCompare(b.follow_up_date));
-  metrics.textContent = `${requests.length} permintaan · ${requests.filter((r) => r.status === 'new').length} baru · ${requests.filter((r) => r.quote_state === 'sent' && !r.outcome).length} penawaran aktif · ${due.length} agenda`;
-  agenda.replaceChildren(element('h2', 'Agenda tindak lanjut'));
-  if (!due.length) agenda.append(element('p', 'Belum ada jadwal tindak lanjut.'));
-  else { const list = element('ul'); for (const item of due) list.append(element('li', `${item.follow_up_date} · ${item.company || item.name} · ${item.follow_up || 'Tindak lanjut'}`)); agenda.append(list); }
-  for (const record of requests.filter((r) => (filter.value === 'all' || r.status === filter.value) && [r.name, r.email, r.message, r.topic, r.company, r.part, r.quote_number].some((x) => String(x || '').toLocaleLowerCase().includes(query)))) {
+  const visible = requests.filter(record => (filter.value === 'all' || record.status === filter.value) &&
+    [record.id, record.name, record.email, record.message, record.topic, record.company, record.part, record.quote_number]
+      .some(value => String(value || '').toLocaleLowerCase().includes(query)));
+  count.textContent = `${visible.length} permintaan ditampilkan.`;
+  for (const record of visible) {
     const card = element('article');
-    card.append(element('h2', record.name), element('small', `${record.created_at} · ${record.id}`));
+    card.className = 'sales-record';
+    const detail = element('details');
+    const disclosure = element('summary');
+    const heading = element('span');
+    const title = record.part || record.company || record.name;
+    heading.append(element('strong', title), element('small', [record.company || record.name, record.quote_number || record.id].join(' · ')));
+    const badge = element('span');
+    badge.className = 'sales-status';
+    displayStatus(record, badge);
+    disclosure.append(heading, badge);
+    detail.append(disclosure);
+    detail.append(element('h3', record.name), element('small', `${record.created_at} · ${record.id}`));
     const contact = element('p', `${record.email}${record.phone ? ' · ' + record.phone : ''} · ${record.topic}`);
     const message = element('pre', record.message);
-    if (record.kind === 'parts') card.append(element('p', `Suku cadang · ${record.company} · ${record.equipment} · ${record.capacity} · ${record.part} × ${record.quantity}${record.serial ? ' · Seri ' + record.serial : ''}`));
+    if (record.kind === 'parts') detail.append(element('p', `Suku cadang · ${record.company} · ${record.equipment} · ${record.capacity} · ${record.part} × ${record.quantity}${record.serial ? ' · Seri ' + record.serial : ''}`));
     const form = element('form');
     const status = element('select');
     for (const [value, label] of Object.entries(labels)) { const option = element('option', label); option.value = value; option.selected = record.status === value; status.append(option); }
@@ -59,11 +104,14 @@ function render() {
         const workflow = { quote_number: quoteNumber.value, quote_amount: Number(amount.value), quote_note: quoteNote.value, quote_state: quoteState.value, follow_up_date: date.value, follow_up_result: result.value, outcome: outcome.value };
         const response = await fetch(`/api/sales/requests/${encodeURIComponent(record.id)}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: status.value, assignee: assignee.value, follow_up: follow.value, workflow }) });
         if (!response.ok) throw new Error();
-        Object.assign(record, { status: status.value, assignee: assignee.value, follow_up: follow.value, ...workflow }); feedback.textContent = 'Tersimpan. Muat ulang untuk melihat riwayat terbaru.';
+        Object.assign(record, { status: status.value, assignee: assignee.value, follow_up: follow.value, ...workflow });
+        displayStatus(record, badge); summary();
+        feedback.textContent = 'Tersimpan. Muat ulang untuk melihat riwayat terbaru.';
       } catch { feedback.textContent = 'Tidak dapat menyimpan. Silakan coba lagi.'; } finally { button.disabled = false; }
     });
-    card.append(contact, message, form);
-    if (record.events?.length) { const history = element('details'); history.append(element('summary', 'Riwayat aktivitas')); const list = element('ul'); for (const item of record.events) list.append(element('li', `${item.created_at} · ${item.description}`)); history.append(list); card.append(history); }
+    detail.append(contact, message, form);
+    if (record.events?.length) { const history = element('details'); history.append(element('summary', 'Riwayat aktivitas')); const list = element('ul'); for (const item of record.events) list.append(element('li', `${item.created_at} · ${item.description}`)); history.append(list); detail.append(history); }
+    card.append(detail);
     container.append(card);
   }
 }
@@ -73,5 +121,5 @@ try {
   const response = await fetch('/api/sales/requests', { cache: 'no-store' });
   if (response.status === 403) notice.textContent = 'Masuk dengan akun sales yang diizinkan untuk melihat permintaan.';
   else if (!response.ok) throw new Error();
-  else { requests = (await response.json()).requests; notice.textContent = requests.length ? `${requests.length} permintaan ditampilkan.` : 'Belum ada permintaan.'; render(); }
+  else { requests = (await response.json()).requests; notice.textContent = requests.length ? '' : 'Belum ada permintaan.'; render(); }
 } catch { notice.textContent = 'Permintaan belum dapat dimuat. Silakan coba lagi.'; }

@@ -8,28 +8,39 @@
   <link rel="stylesheet" href="/internal/material-handling/workspace.css">
   <script type="module" src="/internal/material-handling/workspace.js"></script>
 </head>
-<body>
+<body class="dashboard ops-dashboard">
   <a class="skip" href="#main">Lewati ke konten</a>
   <header class="top">
     <div class="shell top-inner">
-      <strong>Dwijaya Selaras</strong>
+      <span class="dash-brand"><img src="/assets/official/logo-dwijaya-selaras.jpg" alt="" width="38" height="38"><strong>Dwijaya Selaras</strong></span>
       <div class="session-actions"><!-- portal-link --><!-- session-control --></div>
     </div>
   </header>
   <main class="shell" id="main">
-    <h1>Material Handling</h1>
+    <h1 class="workspace-title">Material Handling</h1>
     <p id="notice" role="status">Memuat ruang kerja…</p>
     <p id="sign-in" hidden><a class="button" href="/internal/staff">Buka portal staf</a></p>
-    <div id="workspace" hidden>
-      <nav aria-label="Modul Material Handling">
-        <a href="#laporan">Laporan</a><a href="#penawaran">Penawaran</a><a href="#pesanan">Pesanan</a>
-        <a href="#stok">Stok</a><a href="#pembelian">Pembelian</a><a href="#proyek">Proyek</a><a href="#servis">Servis</a>
-        <a href="#tagihan">Tagihan</a><a href="#aktivitas">Aktivitas</a>
-      </nav>
+    <div id="workspace" class="dash-layout" hidden>
+      <aside class="dash-side">
+        <button class="module-menu" id="module-menu" type="button" aria-controls="module-nav" aria-expanded="false">Menu modul</button>
+        <nav id="module-nav" class="dash-nav" aria-label="Modul Material Handling">
+          <a id="sales-module" href="/sales/dashboard" hidden>Sales &amp; RFQ</a>
+          <a href="#penawaran">Penawaran</a><a href="#pesanan">Pesanan</a>
+          <a href="#stok">Stok gudang</a><a href="#pembelian">Pembelian</a><a href="#proyek">Proyek</a><a href="#servis">Servis</a>
+          <a href="#tagihan">Tagihan &amp; Pembayaran</a><a href="#laporan">Laporan Pimpinan</a><a href="#aktivitas">Aktivitas</a>
+        </nav>
+      </aside>
+      <div class="dash-main">
       <section id="laporan" aria-labelledby="report-title">
-        <div class="section-head"><h2 id="report-title">Laporan pimpinan</h2><label for="month">Periode <input id="month" type="month"></label></div>
+        <div class="section-head"><h2 id="report-title">Laporan Pimpinan</h2><label for="month">Periode (WIB) <input id="month" type="month"></label></div>
         <p>Nilai pesanan, tagihan, penerimaan pembayaran, PO, dan penerimaan barang mengikuti periode terpilih (WIB). Piutang, stok, proyek, dan servis terbuka menunjukkan posisi saat ini. Nilai PO bukan pembayaran ke pemasok.</p>
         <div id="metrics" class="metrics"></div>
+        <section class="period-summary" aria-labelledby="period-title">
+          <h3 id="period-title">Ringkasan periode</h3>
+          <ul id="period-chart" class="period-chart"></ul>
+          <p class="report-links"><a href="#pesanan" id="report-orders">Buka pesanan</a><a href="#tagihan" id="report-invoices">Buka tagihan dan pembayaran</a></p>
+        </section>
+        <details class="report-details"><summary>Indikator operasional dan piutang jatuh tempo</summary><div id="operational-metrics" class="metrics"></div></details>
       </section>
       <section id="penawaran"><h2>Permintaan dan penawaran</h2><p>Catat penawaran terkirim dan keputusan pelanggan di <a href="/sales/dashboard.html">Dashboard Sales</a>. Pilih SKU di bawah untuk mengonversi penawaran yang diterima.</p><div id="requests"></div></section>
       <section id="pesanan"><h2>Pesanan pelanggan</h2><div id="orders"></div></section>
@@ -42,6 +53,7 @@
       </section>
       <section id="tagihan"><h2>Tagihan dan pembayaran</h2><div id="invoices"></div></section>
       <section id="aktivitas"><h2>Aktivitas terakhir</h2><div id="activity"></div></section>
+      </div>
     </div>
   </main>
 </body>

@@ -32,6 +32,32 @@ function renderDocuments({ id = 'dokumen', title, items }) {
   </section>`;
 }
 
+function renderHoistCatalog({ title, items }) {
+  return `<section class="content-section hoist-catalog" id="dokumen" aria-labelledby="dokumen-title">
+    <aside class="catalog-filters" aria-label="Filter dokumen" data-catalog-controls hidden>
+      <h2>Filter dokumen</h2>
+      <div class="catalog-filter-list" aria-label="Jenis dokumen">
+        <button type="button" data-doc-filter="all" aria-pressed="true">Semua</button>
+        <button type="button" data-doc-filter="brochure" aria-pressed="false">Brosur produk</button>
+        <button type="button" data-doc-filter="parts" aria-pressed="false">Katalog suku cadang</button>
+      </div>
+      <label class="search-docs" data-catalog-search hidden>Cari dokumen <input type="search" placeholder="Contoh: 10 ton"></label>
+    </aside>
+    <div class="catalog-results">
+      <h2 id="dokumen-title">${escapeHtml(title)}</h2>
+      <p class="document-count" data-catalog-count role="status"></p>
+      <ul class="hoist-document-list">${items.map(({ title, description, href, photo }) => `<li data-catalog-item data-doc-kind="${description === 'Brosur produk' ? 'brochure' : 'parts'}">
+        ${photo ? `<img class="document-photo" src="${escapeHtml(photo.src)}" alt="${escapeHtml(photo.alt)}" width="480" height="280" loading="lazy" decoding="async">` : ''}
+        <div class="hoist-document-body"><p>${escapeHtml(description)}</p><h3>${escapeHtml(title)}</h3>
+        ${photo?.caption ? `<small>${escapeHtml(photo.caption)}</small>` : ''}
+        <a class="button catalog-pdf" href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`${title} (PDF, tab baru)`)}">Buka PDF</a></div>
+      </li>`).join('')}</ul>
+      <p data-catalog-empty hidden>Tidak ada katalog yang cocok.</p>
+      <a class="text-link catalog-inquiry" href="https://dwijaya-selaras.workspace-984389.chatgpt.site/sales/rfq.html">Minta penawaran suku cadang</a>
+    </div>
+  </section>`;
+}
+
 function renderPhotos({ id, title, type, items }) {
   if (type === 'product') {
     return `<section class="content-section"><h2>${escapeHtml(title)}</h2><div class="topic-grid">${items.map((item) => `
@@ -102,7 +128,7 @@ function renderPage(page) {
     <div class="shell page-content">
       ${page.intro ? `<p class="page-intro">${escapeHtml(page.intro)}</p>` : ''}
       ${page.partsInquiry ? renderPartsInquiry() : ''}
-      ${page.documents ? renderDocuments(page.documents) : ''}
+      ${page.documents ? (page.slug === 'katalog-hoist' ? renderHoistCatalog(page.documents) : renderDocuments(page.documents)) : ''}
       ${page.features ? renderFeatures(page.features) : ''}
       ${page.photos ? renderPhotos(page.photos) : ''}
       ${page.clients ? renderClients(page.clients) : ''}
@@ -122,7 +148,12 @@ export function renderPages(home) {
   const sharedHeader = home.slice(0, start + mainStart.length);
   const sharedFooter = home.slice(end);
   return pages.map((page) => {
-    const head = sharedHeader
+    const pageHeader = page.slug === 'katalog-hoist'
+      ? sharedHeader.replace('home-refresh', 'catalog-refresh')
+      : sharedHeader.replace(' class="public-refresh home-refresh"', '')
+        .replace('<span>Dwijaya Selaras</span>', '<span>DWIJAYA<span class="brand-second">SELARAS</span></span>')
+        .replace('        <a href="index.html">Beranda</a>\n', '');
+    const head = pageHeader
       .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(page.title)} | Dwijaya Selaras</title>`)
       .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="${escapeHtml(page.description)}">`);
     return [`${page.slug}.html`, `${head}${renderPage(page)}\n  ${sharedFooter}`];

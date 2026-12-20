@@ -113,6 +113,83 @@ function actionForm(kind, target, inputs) {
   return details;
 }
 
+const workspace = $('workspace');
+const menu = $('module-menu');
+const navigation = $('module-nav');
+const moduleLinks = [...navigation.querySelectorAll('a[href^="#"]')];
+const modules = [...workspace.querySelectorAll('.dash-main > section')];
+
+function setMenu(open) {
+  menu.setAttribute('aria-expanded', String(open));
+  navigation.dataset.open = String(open);
+}
+
+function showModule(focus = false) {
+  const requested = location.hash.slice(1);
+  const available = modules.filter(panel => !panel.hidden);
+  const section = available.find(panel => panel.id === requested) ??
+    (requested === 'main' ? available.find(panel => !panel.classList.contains('inactive-module')) : null) ?? available[0];
+  for (const panel of modules) panel.classList.toggle('inactive-module', panel !== section);
+  for (const link of moduleLinks) {
+    if (link.hash === '#' + section?.id) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  if (focus && section) {
+    const heading = section.querySelector('h2');
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+}
+
+menu.addEventListener('click', () => setMenu(menu.getAttribute('aria-expanded') !== 'true'));
+navigation.addEventListener('click', event => {
+  if (!event.target.closest('a')) return;
+  const wasOpen = menu.getAttribute('aria-expanded') === 'true';
+  setMenu(false);
+  if (wasOpen && event.target.closest('a').hash === location.hash) showModule(true);
+});
+navigation.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
+    setMenu(false);
+    menu.focus();
+  }
+});
+window.addEventListener('hashchange', () => {
+  if (location.hash !== '#main') showModule(true);
+});
+
+function renderMetrics(report) {
+  const financial = report ? [
+    ['Nilai pesanan', report.orders], ['Tagihan terbit', report.billed],
+    ['Pembayaran diterima', report.collected], ['Piutang terbuka', report.receivables],
+  ] : [];
+  const operational = report ? [
+    ['Piutang lewat jatuh tempo', rupiah.format(report.overdue)], ['SKU di batas minimum', report.low_stock],
+    ['Pesanan belum selesai dikirim', report.open_orders], ['PO belum lengkap', report.open_purchases],
+    ['Nilai PO terbit', rupiah.format(report.po_value)], ['Nilai barang PO diterima', rupiah.format(report.received_po_value)],
+    ['Proyek terbuka', report.open_projects], ['Proyek terlambat', report.late_projects],
+    ['Proyek selesai pada periode', report.completed_projects], ['Tiket servis terbuka', report.open_services],
+  ] : [];
+  function metric([label, value]) {
+    const item = element('div', label, { class: 'metric' });
+    item.append(element('strong', value));
+    return item;
+  }
+  $('metrics').replaceChildren(...financial.map(([label, value]) => metric([label, rupiah.format(value)])));
+  $('operational-metrics').replaceChildren(...operational.map(metric));
+  const scale = Math.max(1, ...financial.slice(0, 3).map(([, value]) => value));
+  $('period-chart').replaceChildren(...financial.slice(0, 3).map(([label, value], index) => {
+    const row = element('li');
+    const track = element('span', undefined, { class: 'chart-track', 'aria-hidden': 'true' });
+    const bar = element('span', undefined, { class: 'chart-bar chart-bar-' + index });
+    bar.style.inlineSize = (100 * value / scale) + '%';
+    track.append(bar);
+    row.append(element('span', label), track, element('strong', rupiah.format(value)));
+    return row;
+  }));
+}
+
 function render(data) {
   const { report, month, items = [], suppliers = [], permissions } = data;
   const action = (kind, target, fields) => permissions.owner || permissions.actions.includes(kind)
@@ -125,20 +202,11 @@ function render(data) {
     document.querySelector(`#workspace nav a[href="#${section}"]`).hidden = $(section).hidden;
   }
   $('month').value = month;
-  const metrics = report ? [
-    ['Nilai pesanan', rupiah.format(report.orders)], ['Tagihan terbit', rupiah.format(report.billed)],
-    ['Pembayaran diterima', rupiah.format(report.collected)], ['Piutang terbuka', rupiah.format(report.receivables)],
-    ['Piutang lewat jatuh tempo', rupiah.format(report.overdue)], ['SKU di batas minimum', report.low_stock],
-    ['Pesanan belum selesai dikirim', report.open_orders], ['PO belum lengkap', report.open_purchases],
-    ['Nilai PO terbit', rupiah.format(report.po_value)], ['Nilai barang PO diterima', rupiah.format(report.received_po_value)],
-    ['Proyek terbuka', report.open_projects], ['Proyek terlambat', report.late_projects],
-    ['Proyek selesai pada periode', report.completed_projects], ['Tiket servis terbuka', report.open_services],
-  ] : [];
-  $('metrics').replaceChildren(...metrics.map(([name, value]) => {
-    const metric = element('div', name, { class: 'metric' });
-    metric.append(element('strong', value));
-    return metric;
-  }));
+  $('sales-module').hidden = !Object.hasOwn(data, 'requests');
+  $('report-orders').hidden = !Object.hasOwn(data, 'orders');
+  $('report-invoices').hidden = !Object.hasOwn(data, 'invoices');
+  renderMetrics(report);
+  showModule();
 
   $('item-form').replaceChildren(action('item', null, [
     control('sku', 'SKU', 'text', { maxlength: 40, pattern: '[A-Za-z0-9][A-Za-z0-9._\\-]{0,39}' }),

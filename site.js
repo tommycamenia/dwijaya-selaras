@@ -52,7 +52,7 @@ syncNavigation();
 
 const currentPath = location.pathname.replace(/\.html$/, '').replace(/\/index$/, '/');
 for (const link of navigation.querySelectorAll('a')) {
-  if (new URL(link.href).pathname.replace(/\.html$/, '') === currentPath) {
+  if (new URL(link.href).pathname.replace(/\.html$/, '').replace(/\/index$/, '/') === currentPath) {
     link.setAttribute('aria-current', 'page');
   }
 }
@@ -73,12 +73,33 @@ if (catalogSearch) {
   const catalog = catalogSearch.closest('section');
   const entries = [...catalog.querySelectorAll('[data-catalog-item]')];
   const empty = catalog.querySelector('[data-catalog-empty]');
+  const controls = catalog.querySelector('[data-catalog-controls]');
+  const count = catalog.querySelector('[data-catalog-count]');
+  const filters = [...catalog.querySelectorAll('[data-doc-filter]')];
+  const normalize = value => value.toLocaleLowerCase(language).replace(/[-‐‑–]+/g, ' ').replace(/\s+/g, ' ').trim();
+  let category = 'all';
+  function updateCatalog() {
+    const query = normalize(input.value);
+    for (const entry of entries) {
+      const matchesType = category === 'all' || entry.dataset.docKind === category;
+      entry.hidden = !matchesType || !normalize(entry.textContent).includes(query);
+    }
+    const visible = entries.filter(entry => !entry.hidden).length;
+    empty.hidden = visible > 0;
+    if (count) count.textContent = language === 'en'
+      ? `${visible} ${visible === 1 ? 'document' : 'documents'}` : `${visible} dokumen`;
+  }
+  for (const filter of filters) {
+    filter.addEventListener('click', () => {
+      category = filter.dataset.docFilter;
+      for (const button of filters) button.setAttribute('aria-pressed', String(button === filter));
+      updateCatalog();
+    });
+  }
+  if (controls) controls.hidden = false;
   catalogSearch.hidden = false;
-  input.addEventListener('input', () => {
-    const query = input.value.toLocaleLowerCase(language).trim();
-    for (const entry of entries) entry.hidden = !entry.textContent.toLocaleLowerCase(language).includes(query);
-    empty.hidden = entries.some((entry) => !entry.hidden);
-  });
+  input.addEventListener('input', updateCatalog);
+  updateCatalog();
 }
 
 const photoDialog = document.querySelector('#photo-dialog');
