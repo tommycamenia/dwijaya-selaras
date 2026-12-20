@@ -1,5 +1,13 @@
 // Source strings use the HTML entities emitted by the templates.
 export const english = Object.freeze({
+  "Filtrasi": "Filtration",
+  "Pengendapan dan pemisahan": "Settling and separation",
+  "Biologi dan aerasi": "Biological treatment and aeration",
+  "Disinfeksi dan dosis": "Disinfection and dosing",
+  "Kontrol dan pengolahan gas": "Controls and gas treatment",
+  "Contoh: filter atau UV": "Example: filter or UV",
+  "Tanyakan peralatan air": "Ask about water equipment",
+  "Lihat galeri proyek": "View project gallery",
   "Peralatan dan layanan untuk proyek industri": "Equipment and services for industrial projects",
   "Lihat tiga divisi": "Explore our divisions",
   "Konsultasikan proyek": "Discuss your project",

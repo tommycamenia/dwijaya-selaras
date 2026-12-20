@@ -1,7 +1,7 @@
-    <section id="account-management" hidden>
-      <h2>Kelola akun staf</h2>
+    <section id="account-management" class="portal-panel" aria-labelledby="accounts-title" hidden>
+      <h2 id="accounts-title">Kelola akun staf</h2>
       <div class="staff-grid">
-        <div>
+        <div class="staff-create">
           <h3>Daftarkan staf</h3>
           <form id="create" class="staff-fields">
             <label>Nama lengkap<input required name="name" autocomplete="off" maxlength="120"></label>
@@ -13,7 +13,7 @@
             <button type="submit">Daftarkan staf</button>
           </form>
         </div>
-        <div>
+        <div class="staff-list">
           <h3>Akun staf</h3>
           <div id="accounts"></div>
         </div>

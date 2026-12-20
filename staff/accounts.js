@@ -41,10 +41,15 @@ async function loadAccounts() {
   $('accounts').replaceChildren(...(accounts.length ? accounts.map(account => {
     const card = node('article');
     card.className = 'record';
-    card.append(node('strong', account.name), node('p', account.email), node('p', desc(account.assignments)));
+    const heading = node('div');
+    heading.className = 'staff-account-heading';
     const expired = account.temporary_until * 1000 <= Date.now();
-    card.append(node('small', !account.active ? 'Nonaktif' : account.must_change
-      ? (expired ? 'Password sementara kedaluwarsa' : 'Menunggu ganti password') : 'Aktif'));
+    const status = node('span', !account.active ? 'Nonaktif' : account.must_change
+      ? (expired ? 'Password sementara kedaluwarsa' : 'Menunggu ganti password') : 'Aktif');
+    status.className = 'staff-status';
+    status.dataset.state = !account.active ? 'disabled' : account.must_change ? 'pending' : 'active';
+    heading.append(node('strong', account.name), status);
+    card.append(heading, node('p', account.email), node('p', desc(account.assignments)));
     card.append(accountEditor(account));
     return card;
   }) : [node('p', 'Belum ada akun staf.')]));

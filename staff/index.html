@@ -9,25 +9,28 @@
   <link rel="stylesheet" href="/internal/staff/portal.css">
   <script type="module" src="/internal/staff/portal.js"></script>
 </head>
-<body>
+<body class="portal-page">
+  <a class="skip" href="#main">Lewati ke konten</a>
   <header class="top">
     <div class="shell top-inner">
-      <strong>Dwijaya Selaras</strong>
+      <span class="dash-brand"><img src="/assets/official/logo-dwijaya-selaras.jpg" alt="" width="38" height="38"><strong>Dwijaya Selaras</strong></span>
       <div class="session-actions"><span>Portal staf</span><!-- session-control --></div>
     </div>
   </header>
-  <main class="shell">
-    <h1>Portal staf</h1>
+  <main class="shell portal-shell" id="main">
+    <div class="portal-heading">
+      <h1>Portal Staf</h1><p>Buka dashboard sesuai peran dan divisi Anda.</p>
+    </div>
     <p id="notice" role="status">Memeriksa sesi…</p>
-    <section id="signin" hidden>
-      <h2>Masuk sebagai staf</h2>
+    <section id="signin" class="portal-panel portal-auth" aria-labelledby="signin-title" hidden>
+      <h2 id="signin-title">Masuk sebagai staf</h2>
       <form id="login" class="staff-fields">
         <label>Email kerja<input required type="email" name="email" autocomplete="username" maxlength="254"></label>
         <label>Password<input required type="password" name="password" autocomplete="current-password" maxlength="128"></label>
         <button type="submit">Masuk</button>
       </form>
     </section>
-    <section id="change" hidden>
+    <section id="change" class="portal-panel portal-auth" hidden>
       <h2>Ganti password sebelum melanjutkan</h2>
       <form id="change-password" class="staff-fields">
         <label>Password sementara<input required type="password" name="currentPassword" autocomplete="current-password" maxlength="128"></label>
@@ -36,10 +39,9 @@
         <button type="submit">Simpan password baru</button>
       </form>
     </section>
-    <section id="workspaces" hidden>
-      <h2>Dashboard Anda</h2>
-      <p id="profile"></p>
-      <p id="assignments-summary"></p>
+    <section id="workspaces" class="portal-panel" aria-labelledby="workspaces-title" hidden>
+      <h2 id="workspaces-title">Dashboard Anda</h2>
+      <div class="portal-identity"><p id="profile"></p><p id="assignments-summary"></p></div>
       <nav id="dashboard-links" aria-label="Dashboard yang tersedia">
         <a id="sales-link" href="/sales/dashboard" hidden>Sales</a>
         <a id="mh-link" href="/internal/material-handling" hidden>Material Handling</a>

@@ -32,28 +32,65 @@ function renderDocuments({ id = 'dokumen', title, items }) {
   </section>`;
 }
 
-function renderHoistCatalog({ title, items }) {
-  return `<section class="content-section hoist-catalog" id="dokumen" aria-labelledby="dokumen-title">
+const catalogLayouts = {
+  'katalog-hoist': {
+    filters: [['brochure', 'Brosur produk'], ['parts', 'Katalog suku cadang']],
+    category: item => item.description === 'Brosur produk' ? 'brochure' : 'parts',
+    placeholder: 'Contoh: 10 ton',
+    action: ['Minta penawaran suku cadang', 'https://dwijaya-selaras.workspace-984389.chatgpt.site/sales/rfq.html'],
+  },
+  'katalog-peralatan-air': {
+    filters: [
+      ['filter', 'Filtrasi'], ['separation', 'Pengendapan dan pemisahan'],
+      ['biological', 'Biologi dan aerasi'], ['chemical', 'Disinfeksi dan dosis'],
+      ['control', 'Kontrol dan pengolahan gas'],
+    ],
+    category: item => ({
+      'Filtrasi air': 'filter', Pengendapan: 'separation', Flotasi: 'separation',
+      'Pemisahan material terapung': 'separation', 'Pengolahan biologis': 'biological',
+      Aerasi: 'biological', Disinfeksi: 'chemical', 'Dosis bahan kimia': 'chemical',
+      'Kontrol muka air': 'control', 'Pengolahan gas': 'control',
+    })[item.description],
+    placeholder: 'Contoh: filter atau UV',
+    action: ['Tanyakan peralatan air', 'kontak.html?topic=water-technology#formulir'],
+  },
+};
+
+const divisionLinks = {
+  'material-handling': [
+    ['Katalog & Brosur Hoist', 'katalog-hoist.html'], ['Lihat galeri proyek', 'galeri-material-handling.html'],
+  ],
+  'water-technology': [
+    ['Katalog Peralatan Air', 'katalog-peralatan-air.html'], ['Lihat galeri proyek', 'galeri-water-technology.html'],
+  ],
+  landscape: [
+    ['Lihat proyek Landscape', '#proyek'], ['Konsultasikan proyek Landscape', 'kontak.html?topic=landscape#formulir'],
+  ],
+};
+
+function renderCatalog({ title, items }, { filters, category, placeholder, action }) {
+  const choices = [['all', 'Semua'], ...filters];
+  return `<section class="content-section product-catalog" id="dokumen" aria-labelledby="dokumen-title">
     <aside class="catalog-filters" aria-label="Filter dokumen" data-catalog-controls hidden>
       <h2>Filter dokumen</h2>
       <div class="catalog-filter-list" aria-label="Jenis dokumen">
-        <button type="button" data-doc-filter="all" aria-pressed="true">Semua</button>
-        <button type="button" data-doc-filter="brochure" aria-pressed="false">Brosur produk</button>
-        <button type="button" data-doc-filter="parts" aria-pressed="false">Katalog suku cadang</button>
+        ${choices.map(([key, label]) => `<button type="button" data-doc-filter="${key}" aria-pressed="${key === 'all'}">${escapeHtml(label)}</button>`).join('')}
       </div>
-      <label class="search-docs" data-catalog-search hidden>Cari dokumen <input type="search" placeholder="Contoh: 10 ton"></label>
+      <label class="search-docs" data-catalog-search hidden>Cari dokumen <input type="search" placeholder="${escapeHtml(placeholder)}"></label>
     </aside>
     <div class="catalog-results">
       <h2 id="dokumen-title">${escapeHtml(title)}</h2>
       <p class="document-count" data-catalog-count role="status"></p>
-      <ul class="hoist-document-list">${items.map(({ title, description, href, photo }) => `<li data-catalog-item data-doc-kind="${description === 'Brosur produk' ? 'brochure' : 'parts'}">
+      <ul class="catalog-document-list">${items.map(item => {
+        const { title, description, href, photo } = item;
+        return `<li data-catalog-item data-doc-kind="${category(item)}">
         ${photo ? `<img class="document-photo" src="${escapeHtml(photo.src)}" alt="${escapeHtml(photo.alt)}" width="480" height="280" loading="lazy" decoding="async">` : ''}
         <div class="hoist-document-body"><p>${escapeHtml(description)}</p><h3>${escapeHtml(title)}</h3>
         ${photo?.caption ? `<small>${escapeHtml(photo.caption)}</small>` : ''}
         <a class="button catalog-pdf" href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`${title} (PDF, tab baru)`)}">Buka PDF</a></div>
-      </li>`).join('')}</ul>
+      </li>`; }).join('')}</ul>
       <p data-catalog-empty hidden>Tidak ada katalog yang cocok.</p>
-      <a class="text-link catalog-inquiry" href="https://dwijaya-selaras.workspace-984389.chatgpt.site/sales/rfq.html">Minta penawaran suku cadang</a>
+      <a class="text-link catalog-inquiry" href="${escapeHtml(action[1])}">${escapeHtml(action[0])}</a>
     </div>
   </section>`;
 }
@@ -114,6 +151,8 @@ function renderContact() {
 
 function renderPage(page) {
   const title = escapeHtml(page.title);
+  const links = divisionLinks[page.slug];
+  const catalog = catalogLayouts[page.slug];
   const trail = page.parent ? `<li><a href="${page.parent.slug}.html">${page.parent.title}</a></li>` : '';
   const picture = page.image ? `<img src="${page.image.src}" alt="${escapeHtml(page.image.alt)}" fetchpriority="high">` : '';
   return `
@@ -122,13 +161,15 @@ function renderPage(page) {
         <div>
           <nav class="breadcrumb" aria-label="Jejak navigasi"><ol><li><a href="index.html">Beranda</a></li>${trail}<li aria-current="page">${title}</li></ol></nav>
           <h1 id="page-title">${title}</h1><p>${escapeHtml(page.description)}</p>
+          ${links ? `<div class="division-actions">${links.map(([label, href], index) =>
+            `<a class="button ${index === 0 ? 'button-primary' : 'button-outline'}" href="${escapeHtml(href)}">${escapeHtml(label)}</a>`).join('')}</div>` : ''}
         </div>${picture}
       </div>
     </section>
     <div class="shell page-content">
       ${page.intro ? `<p class="page-intro">${escapeHtml(page.intro)}</p>` : ''}
       ${page.partsInquiry ? renderPartsInquiry() : ''}
-      ${page.documents ? (page.slug === 'katalog-hoist' ? renderHoistCatalog(page.documents) : renderDocuments(page.documents)) : ''}
+      ${page.documents ? (catalog ? renderCatalog(page.documents, catalog) : renderDocuments(page.documents)) : ''}
       ${page.features ? renderFeatures(page.features) : ''}
       ${page.photos ? renderPhotos(page.photos) : ''}
       ${page.clients ? renderClients(page.clients) : ''}
@@ -148,8 +189,9 @@ export function renderPages(home) {
   const sharedHeader = home.slice(0, start + mainStart.length);
   const sharedFooter = home.slice(end);
   return pages.map((page) => {
-    const pageHeader = page.slug === 'katalog-hoist'
-      ? sharedHeader.replace('home-refresh', 'catalog-refresh')
+    const style = catalogLayouts[page.slug] ? 'catalog-refresh' : divisionLinks[page.slug] ? 'division-refresh' : '';
+    const pageHeader = style
+      ? sharedHeader.replace('home-refresh', `${style} page-${page.slug}`)
       : sharedHeader.replace(' class="public-refresh home-refresh"', '')
         .replace('<span>Dwijaya Selaras</span>', '<span>DWIJAYA<span class="brand-second">SELARAS</span></span>')
         .replace('        <a href="index.html">Beranda</a>\n', '');
